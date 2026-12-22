@@ -40,7 +40,7 @@ confere "um clique abre o índice" test "$(indice)" = true
 foto 03-notas-indice
 
 cp "$N/Casa/Jardim.md" "$T/antes.md"
-clique 565 361
+clique 501 428
 sleep 2
 confere "marcar tarefa em leitura muda um byte" test "$(cmp -l "$T/antes.md" "$N/Casa/Jardim.md" | wc -l)" = 1
 confere "a tarefa ficou marcada" grep -q -- '- \[x\] Podar' "$N/Casa/Jardim.md"
