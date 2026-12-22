@@ -87,8 +87,13 @@ make_snippet (const char *content)
 
       out = g_string_new (NULL);
       for (const char *p = line; *p && out->len < 120; p++)
-        if (!strchr ("*_=~`>[]", *p))
-          g_string_append_c (out, *p);
+        {
+          /* de [texto](endereço) fica só o texto */
+          if (p[0] == ']' && p[1] == '(' && strchr (p, ')') != NULL)
+            p = strchr (p, ')');
+          else if (!strchr ("*_=~`>[]", *p))
+            g_string_append_c (out, *p);
+        }
       if (out->len)
         {
           g_autofree char *cut = g_string_free (out, FALSE);

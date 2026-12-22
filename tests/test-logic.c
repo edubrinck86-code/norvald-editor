@@ -130,6 +130,18 @@ test_notes (void)
 }
 
 static void
+test_snippet (void)
+{
+  g_autofree char *root = g_dir_make_tmp ("nv-XXXXXX", NULL);
+  g_autofree char *a = g_build_filename (root, "a.md", NULL);
+  g_autoptr(NvNotes) notes = NULL;
+
+  write_file (a, "# T\n\nVer [o **manual**](norvald://x/y#1:2) e [[Outra]].\n");
+  notes = nv_notes_scan (root);
+  g_assert_cmpstr (((NvNote *)g_ptr_array_index (notes->notes, 0))->snippet, ==, "Ver o manual e Outra.");
+}
+
+static void
 test_front (void)
 {
   static const char *cases[] = { "# a\nb\n", "# a\r\nb\r\n", "\xEF\xBB\xBF# a\n", "sem quebra", "" };
@@ -204,6 +216,7 @@ main (int argc, char *argv[])
   g_test_add_func ("/ligacoes", test_links);
   g_test_add_func ("/notas", test_notes);
   g_test_add_func ("/cabecalho", test_front);
+  g_test_add_func ("/resumo", test_snippet);
   g_test_add_func ("/grupos", test_group);
   g_test_add_func ("/etiquetas-e-fixar", test_tags);
 

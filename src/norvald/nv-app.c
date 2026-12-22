@@ -62,6 +62,17 @@ nv_app_startup (EditorApplication *app)
   g_signal_connect (manager, "notify::dark", G_CALLBACK (on_dark_changed), tokens);
   load_css ("/org/gnome/TextEditor/nv/norvald.css", GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
 
+  /* 22/12: o CSS do sistema deixa a folha dos diálogos transparente (a regra de
+   * ".background" vence a de "dialog sheet"); o teste de clique pegou. */
+  {
+    g_autoptr(GtkCssProvider) sheet = gtk_css_provider_new ();
+
+    gtk_css_provider_load_from_string (sheet, "dialog sheet.background, floating-sheet > sheet.background "
+                                              "{ background-color: @dialog_bg_color; }");
+    gtk_style_context_add_provider_for_display (gdk_display_get_default (), GTK_STYLE_PROVIDER (sheet),
+                                                GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
+  }
+
   /* clicar num rótulo não deve selecionar o texto dele */
   g_object_set (gtk_settings_get_default (), "gtk-label-select-on-focus", FALSE, NULL);
 

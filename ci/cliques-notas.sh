@@ -64,14 +64,14 @@ confere "a mudança de fora continua depois de editar" grep -q 'Linha que veio d
 confere "e a minha também foi salva" grep -q 'Fim meu' "$N/Rascunho.md"
 foto 23-editando
 
-xdotool keydown ctrl; sleep 0.3; clique 610 280; xdotool keyup ctrl
+xdotool keydown ctrl; sleep 0.3; clique 597 250; xdotool keyup ctrl
 sleep 2
 foto 24-criada-pela-ligacao
 confere "Ctrl+clique em [[ ]] cria a nota" test -f "$N/Nova ideia.md"
 
 menu
 foto 25-menu
-clique 494 249
+clique 494 261
 foto 26-renomear
 tecla ctrl+a
 digita 'Ideia renomeada'
@@ -81,24 +81,46 @@ confere "renomear" test -f "$N/Ideia renomeada.md" -a ! -e "$N/Nova ideia.md"
 foto 27-renomeada
 
 menu
-clique 494 285
+clique 494 297
 foto 28-mover
-clique 630 420
+clique 630 395
 foto 29-mover-lista
 tecla Down
 tecla Return
 foto 30-mover-escolhido
-tecla Tab
-tecla Return
+clique 695 458
 sleep 2
+confere "mover para um caderno" test -f "$N/Arquivo/Ideia renomeada.md" -a ! -e "$N/Ideia renomeada.md"
 foto 31-movida
 
 menu
-clique 494 321
+clique 494 333
 foto 32-apagada-com-desfazer
+confere "apagar manda para a Lixeira" test ! -e "$N/Arquivo/Ideia renomeada.md"
+clique 502 747
+sleep 2
+confere "desfazer traz de volta" test -f "$N/Arquivo/Ideia renomeada.md"
 
-clique 100 305
+menu
+clique 494 333
+clique 68 268
 foto 33-lixeira
+clique 468 174
+sleep 2
+confere "restaurar pela Lixeira" test -f "$N/Arquivo/Ideia renomeada.md"
+foto 34-restaurada
+
+clique 78 116
+menu
+clique 494 333
+clique 68 268
+clique 478 119
+foto 35-esvaziar-confirma
+confere "pedir confirmação não apaga nada" test -n "$(ls -A "$T/data/Trash/files")"
+clique 695 445
+sleep 2
+foto 36-esvaziada
+confere "esvaziar apaga de vez" test -z "$(ls -A "$T/data/Trash/files")"
 
 tecla ctrl+q
 pkill -x norvald-editor
