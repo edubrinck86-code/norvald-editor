@@ -40,7 +40,7 @@ void collect(const Block& b, Document& doc) {
             p.range.start <= r.range.start)
           continue;
       }
-      doc.links.push_back({r.kind, r.target, r.anchor, r.range});
+      doc.links.push_back({r.kind, r.target, r.anchor, r.range, r.citation});
     }
   for (const Block& c : b.children) collect(c, doc);
 }

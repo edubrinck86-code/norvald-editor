@@ -129,7 +129,7 @@ static void sample(const std::string& src) {
     CHECK(code[1]->info == "mermaid");
   }
   auto math = of_type(d, BlockType::MathBlock);
-  CHECK(math.size() == 1);
+  CHECK(math.size() == 1 && slice(src, math[0]->range).find("$$") == 0);
   auto rules = of_type(d, BlockType::Rule);
   CHECK(rules.size() == 1 && slice(src, rules[0]->range) == "---");
   auto images = of_type(d, BlockType::Image);
@@ -202,6 +202,21 @@ static void edges() {
   CHECK(math_to_text("\\sqrt{x}") == "√x");
 }
 
+// Link do motor (contrato v1): entra e sai byte a byte, sem resolver nem recodificar.
+static void engine_link() {
+  const std::string url =
+      "norvald://Trabalho%20exemplo/pe%C3%A7as/lauda.pdf#12:3?v=0123456789abcdef&t=a%C3%A7%C3%A3o%20tr%C3%AAs";
+  for (const std::string& src : {"Ver [o laudo, p. 12](" + url + ").", "Ver <" + url + ">."}) {
+    Document d = parse(src);
+    CHECK(d.links.size() == 1);
+    if (d.links.size() != 1) continue;
+    CHECK(d.links[0].kind == RunKind::Link && d.links[0].citation);
+    CHECK(d.links[0].target == url);
+  }
+  Document web = parse("[x](https://example.org/norvald://a)");
+  CHECK(web.links.size() == 1 && !web.links[0].citation);
+}
+
 static void c_interface(const std::string& src) {
   nv_md_doc* doc = nv_md_parse(src.data(), src.size());
   nv_md_block_info info;
@@ -226,6 +241,7 @@ int main(int argc, char** argv) {
   CHECK(of_type(d, BlockType::Callout).size() == 5);
   CHECK(of_type(d, BlockType::ListItem).size() == 9);
   task_one_byte();
+  engine_link();
   edges();
   c_interface(src);
   std::printf("%s (%d falhas)\n", failures ? "ERRO" : "ok", failures);

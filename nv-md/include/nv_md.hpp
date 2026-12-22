@@ -41,6 +41,7 @@ struct Run {
   std::string text;    // o que se lê
   std::string target;  // URL, nota, etiqueta, rótulo do rodapé ou caminho da imagem
   std::string anchor;  // [[nota#título]]
+  bool citation = false;  // ligação norvald:// (citação do motor); target fica byte a byte
   Range range;
 };
 
@@ -71,6 +72,7 @@ struct Link {
   std::string target;
   std::string anchor;
   Range range;
+  bool citation = false;
 };
 
 struct Document {

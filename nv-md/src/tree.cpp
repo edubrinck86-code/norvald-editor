@@ -312,6 +312,7 @@ int on_text(MD_TEXTTYPE type, const MD_CHAR* text, MD_SIZE size, void* user) {
     r.kind = b.links.back().kind;
     r.target = b.links.back().target;
     r.anchor = b.links.back().anchor;
+    r.citation = r.kind == RunKind::Link && r.target.rfind("norvald://", 0) == 0;
   }
   if (inside) b.last_end = at + size;
 

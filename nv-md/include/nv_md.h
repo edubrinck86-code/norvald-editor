@@ -60,6 +60,7 @@ typedef struct {
   const char *target;
   const char *anchor;
   uint32_t start, end;
+  int citation; /* ligação norvald:// (citação do motor) */
 } nv_md_run;
 
 typedef struct {

@@ -87,6 +87,16 @@ void fill(const std::string& t, Block& b, std::uint32_t& cursor) {
     bool starts_with_fence = is_fence(stripped(t, b.range.start));
     if (starts_with_fence && after < t.size() && is_fence(stripped(t, after))) b.range.end = line_end(t, after);
   }
+  // as linhas $$ de uma fórmula não têm texto
+  if (b.type == BlockType::Paragraph && !b.range.empty() &&
+      std::any_of(b.runs.begin(), b.runs.end(), [](const Run& r) { return (r.style & kMath) != 0; })) {
+    if (b.range.start > 0 && stripped(t, b.range.start).substr(0, 2) != "$$") {
+      std::uint32_t prev = line_start(t, b.range.start - 1);
+      if (prev >= cursor && stripped(t, prev).substr(0, 2) == "$$") b.range.start = prev;
+    }
+    std::uint32_t after = next_line(t, b.range.end);
+    if (after < t.size() && stripped(t, after).substr(0, 2) == "$$") b.range.end = line_end(t, after);
+  }
   if (b.type == BlockType::Heading && !b.range.empty()) {
     std::uint32_t after = next_line(t, b.range.end);
     if (after < t.size() && stripped(t, b.range.start).substr(0, 1) != "#" && is_underline(stripped(t, after), "=- "))

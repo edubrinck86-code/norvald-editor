@@ -15,4 +15,5 @@ Notas de uso:
 
 - Os intervalos são em bytes do texto original (BOM e CRLF contam) e, nos blocos, em linhas inteiras.
 - A lista de rodapés é sempre o último bloco, embora as definições possam estar no meio do arquivo.
+- `norvald://` é link comum, com o endereço byte a byte e a marca `citation`; a biblioteca não resolve nada.
 - HTML embutido sai como texto. Imagem e link só são descritos: quem desenha decide o que abrir.

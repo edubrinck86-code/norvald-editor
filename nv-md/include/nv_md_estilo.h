@@ -32,6 +32,7 @@
 #define NV_MD_PAPEL_TEXTO2      "on_surface_variant"
 #define NV_MD_PAPEL_DESTAQUE    "accent"   /* links, [[nota]], tarefa feita */
 #define NV_MD_PAPEL_ETIQUETA    "accent"
+#define NV_MD_PAPEL_CITACAO     "accent"   /* link norvald://: marcado sobre o cartão */
 #define NV_MD_PAPEL_LINHA       "outline_variant"
 #define NV_MD_PAPEL_CARTAO      "surface_container"
 #define NV_MD_PAPEL_GRIFO       "warning"  /* fundo, a 30% */

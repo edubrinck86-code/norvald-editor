@@ -66,7 +66,7 @@ const nv_md_block* nv_md_block_child(const nv_md_block* block, size_t index) {
 void nv_md_block_run(const nv_md_block* block, size_t index, nv_md_run* out) {
   const nv::md::Run& r = cpp(block).runs.at(index);
   *out = {static_cast<nv_md_run_kind>(r.kind), r.style,       r.text.c_str(), r.target.c_str(),
-          r.anchor.c_str(),                    r.range.start, r.range.end};
+          r.anchor.c_str(),                    r.range.start, r.range.end, r.citation};
 }
 
 size_t nv_md_n_headings(const nv_md_doc* doc) {
@@ -85,7 +85,7 @@ size_t nv_md_n_links(const nv_md_doc* doc) {
 void nv_md_get_link(const nv_md_doc* doc, size_t index, nv_md_run* out) {
   const nv::md::Link& l = doc->doc.links.at(index);
   *out = {static_cast<nv_md_run_kind>(l.kind), 0, "", l.target.c_str(), l.anchor.c_str(), l.range.start,
-          l.range.end};
+          l.range.end, l.citation};
 }
 
 int nv_md_block_at(const nv_md_doc* doc, uint32_t offset) {
