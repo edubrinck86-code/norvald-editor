@@ -439,7 +439,7 @@ mostrar_barrinha (NvPage             *self,
   graphene_point_t in = GRAPHENE_POINT_INIT (onde->x, onde->y), out;
   GdkRectangle aqui = *onde;
 
-  if (!gtk_widget_compute_point (de, GTK_WIDGET (self->stack), &in, &out))
+  if (!gtk_widget_compute_point (de, GTK_WIDGET (self->page), &in, &out))
     return;
 
   aqui.x = out.x;
@@ -834,7 +834,8 @@ nv_page_attach (EditorPage *page)
   self->stack = GTK_STACK (gtk_stack_new ());
   self->render = nv_render_view_new ();
   self->toolbar = nv_toolbar_new (GTK_TEXT_VIEW (page->view));
-  self->barrinha = nv_barrinha_new (GTK_WIDGET (self->stack));
+  /* filha da aba, não do GtkStack: ele se desfaz tirando os filhos um a um e giraria para sempre no que não é página dele */
+  self->barrinha = nv_barrinha_new (GTK_WIDGET (page));
 
   g_object_ref (overlay);
   adw_toolbar_view_set_content (page->toolbar_view, NULL);
