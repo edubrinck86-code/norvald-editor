@@ -65,6 +65,8 @@ jobs:
       - name: Cliques e atalhos
         if: success() || failure()
         run: xvfb-run -a -s "-screen 0 1280x820x24" dbus-run-session -- ci/cliques.sh
+      - name: Cliques das Notas
+        run: xvfb-run -a -s "-screen 0 1280x820x24" dbus-run-session -- ci/cliques-notas.sh
       - uses: actions/upload-artifact@v6
         if: always()
         with:
