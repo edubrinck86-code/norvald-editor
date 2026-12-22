@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Esquema Norvald. SPDX-License-Identifier: GPL-3.0-or-later. Sem cor de fundo no texto: vale o vidro da janela. -->
+<style-scheme id="norvald" _name="Norvald" version="1.0">
+  <metadata>
+    <property name="variant">light</property>
+    <property name="dark-variant">norvald-dark</property>
+  </metadata>
+  <style name="text" foreground="#2b241c"/>
+  <style name="current-line" background="#4a3b2810"/>
+  <style name="line-numbers" foreground="#7b7163"/>
+  <style name="current-line-number" foreground="#2b241c"/>
+  <style name="search-match" background="#c9a45a55"/>
+  <style name="bracket-match" background="#c9a45a55" bold="true"/>
+  <style name="def:comment" foreground="#7b7163" italic="true"/>
+  <style name="def:string" foreground="#3f6b3a"/>
+  <style name="def:number" foreground="#8a4b22"/>
+  <style name="def:constant" foreground="#8a4b22"/>
+  <style name="def:keyword" foreground="#8c3540" bold="true"/>
+  <style name="def:statement" foreground="#8c3540"/>
+  <style name="def:type" foreground="#2f5d73"/>
+  <style name="def:function" foreground="#77590f"/>
+  <style name="def:identifier" foreground="#2b241c"/>
+  <style name="def:preprocessor" foreground="#2f5d73"/>
+  <style name="def:special-char" foreground="#8a4b22"/>
+  <style name="def:heading" foreground="#2b241c" bold="true"/>
+  <style name="def:link-text" foreground="#2f5d73" underline="low"/>
+  <style name="def:error" underline="error"/>
+</style-scheme>

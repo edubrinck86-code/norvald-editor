@@ -1,0 +1,8 @@
+/* Valores de reserva; o norvald-cores.css do sistema passa por cima. */
+@define-color nv_tinta2  #c3b8a6;
+@define-color nv_tinta3  #a69c89;
+@define-color nv_lateral      alpha(#e2d2ba, 0.04);
+@define-color nv_cartao       alpha(#e2d2ba, 0.09);
+@define-color nv_cartao_hover alpha(#e2d2ba, 0.13);
+@define-color nv_linha        alpha(#e2d2ba, 0.11);
+@define-color nv_linha_forte  alpha(#e2d2ba, 0.22);

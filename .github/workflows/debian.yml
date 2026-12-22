@@ -26,3 +26,40 @@ jobs:
           meson setup build-md nv-md -Db_sanitize=address,undefined
           ninja -C build-md
           meson test -C build-md --print-errorlogs
+
+  app:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Dependências
+        run: |
+          apt-get update -q
+          apt-get install -qy --no-install-recommends git ca-certificates gcc g++ meson ninja-build pkg-config gettext \
+            libglib2.0-dev libglib2.0-bin libgtk-4-dev libadwaita-1-dev libgtksourceview-5-dev libspelling-1-dev \
+            libeditorconfig-dev libmd4c-dev desktop-file-utils gtk-update-icon-cache adwaita-icon-theme \
+            fonts-ibm-plex fonts-librecaslon locales dbus sway swaybg grim wtype procps xvfb xauth
+          echo 'pt_BR.UTF-8 UTF-8' >> /etc/locale.gen
+          locale-gen
+      - uses: actions/checkout@v6
+      - name: Compilar
+        run: |
+          meson setup build --prefix=/usr --buildtype=release
+          ninja -C build
+      - name: Testes
+        run: GTK_A11Y=none GSK_RENDERER=cairo LANG=C.UTF-8 xvfb-run -a dbus-run-session -- meson test -C build --print-errorlogs
+      - name: Instalar
+        run: |
+          DESTDIR=$PWD/dist meson install -C build
+          meson install -C build
+      - name: Telas e comportamento
+        run: dbus-run-session -- ci/telas.sh
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: capturas
+          path: capturas
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: norvald-editor-debian-trixie
+          path: dist

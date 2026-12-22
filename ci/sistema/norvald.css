@@ -1,0 +1,92 @@
+/* Norvald v4: GTK 4 e libadwaita. Carregar DEPOIS de noctalia.css (ver LEIAME.md). */
+@import url("norvald-cores.css");
+
+/* ---- texto ---- */
+window, popover, tooltip { font-family: "IBM Plex Sans"; font-size: 13px; }
+.title-1, .title-2, .large-title { font-family: "Libre Caslon Text"; font-weight: normal; }
+.title-1 { font-size: 28px; }
+.title-2, .large-title { font-size: 18px; }
+.title-3, .title-4, .heading { font-size: 15px; font-weight: 600; }
+.caption, .caption-heading { font-size: 11.5px; }
+.dim-label, .subtitle { color: @nv_tinta2; opacity: 1; }
+
+/* ---- janela: uma só camada de vidro; o que está dentro é transparente ---- */
+window.background { background-color: @nv_vidro; color: @nv_tinta; }
+window.csd { border-radius: 22px; box-shadow: 0 0 0 1px @nv_linha; }
+window.csd:backdrop { box-shadow: 0 0 0 1px @nv_linha; }
+window.maximized, window.fullscreen, window.tiled { border-radius: 0; box-shadow: none; }
+toolbarview, navigation-view-page, leaflet, stack, scrolledwindow, viewport,
+.view, textview > text, listview, gridview, columnview, list:not(.boxed-list),
+.background:not(window):not(popover) { background-color: transparent; }
+
+/* ---- barra de título, com o aro na cor do tema ---- */
+headerbar, .top-bar headerbar { background-color: transparent; box-shadow: inset 0 1px @nv_aro; min-height: 44px; }
+headerbar:backdrop { background-color: transparent; }
+headerbar .title { font-size: 13px; font-weight: 600; }
+toolbarview > .top-bar, toolbarview > .bottom-bar { background-color: transparent; box-shadow: none; }
+
+/* ---- botões de janela: iguais aos do norvald-decor (30x26, canto 7) ---- */
+windowcontrols { border-spacing: 2px; }
+windowcontrols > button { min-width: 30px; min-height: 26px; padding: 0; }
+windowcontrols > button > image { background: none; box-shadow: none; min-width: 30px; min-height: 26px; padding: 0; border-radius: 7px; color: alpha(@nv_papel, 0.62); }
+windowcontrols > button:hover > image { background-color: @nv_cartao_hover; color: alpha(@nv_papel, 0.92); }
+windowcontrols > button.close:hover > image { background-color: alpha(@nv_vinho, 0.55); }
+
+/* ---- botões ---- */
+button { border-radius: 10px; }
+button.circular, button.pill { border-radius: 999px; }
+button.text-button:not(.flat):not(.suggested-action):not(.destructive-action), button.card { background-color: @nv_cartao; }
+button:not(.suggested-action):not(.destructive-action):hover { background-color: @nv_cartao_hover; }
+button.suggested-action { background-color: @accent_bg_color; color: @accent_fg_color; }
+button.suggested-action:hover { background-color: mix(@accent_bg_color, white, 0.18); }
+.linked:not(.vertical) > button:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.linked:not(.vertical) > button:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
+/* ---- campos ---- */
+entry, spinbutton, dropdown > button, combobox button { border-radius: 10px; background-color: @nv_cartao; min-height: 32px; }
+entry:focus-within, spinbutton:focus-within { outline: 2px solid @nv_aro; outline-offset: -2px; }
+
+/* ---- interruptores ---- */
+switch { border-radius: 999px; background-color: @nv_linha_forte; }
+switch:checked { background-color: @accent_bg_color; }
+switch > slider { background-color: @nv_tinta; border-radius: 999px; }
+switch:checked > slider { background-color: @accent_fg_color; }
+
+/* ---- listas, linhas, cartões ---- */
+list.boxed-list, .card { background-color: @nv_cartao; border-radius: 14px; box-shadow: none; }
+list.boxed-list > row { border-bottom-color: @nv_linha; }
+list.boxed-list > row.activatable:hover { background-color: @nv_cartao_hover; }
+listview > row, list:not(.boxed-list) > row { border-radius: 10px; }
+listview > row:hover, list:not(.boxed-list) > row.activatable:hover { background-color: @nv_cartao; }
+listview > row:selected, list:not(.boxed-list) > row:selected, gridview > child:selected { background-color: alpha(@accent_bg_color, 0.22); }
+columnview > listview > row { border-radius: 0; }
+
+/* ---- lateral ---- */
+.sidebar-pane, .sidebar:not(popover):not(window) { background-color: @nv_lateral; border-color: @nv_linha; }
+.navigation-sidebar { background-color: transparent; }
+.navigation-sidebar > row { border-radius: 10px; min-height: 36px; }
+.navigation-sidebar > row:hover { background-color: @nv_cartao; }
+.navigation-sidebar > row:selected { background-color: alpha(@accent_bg_color, 0.22); }
+
+/* ---- menus, popovers, dicas, diálogos internos ---- */
+popover > contents, popover > arrow { background-color: @nv_flutuante; border: 1px solid @nv_linha; box-shadow: none; }
+popover > contents { border-radius: 14px; }
+popover modelbutton, popover.menu row { border-radius: 10px; min-height: 30px; }
+popover modelbutton:hover { background-color: @nv_cartao_hover; }
+tooltip { background-color: @nv_flutuante; border: 1px solid @nv_linha; border-radius: 10px; }
+dialog sheet, floating-sheet > sheet { background-color: @dialog_bg_color; border-radius: 22px; }
+
+/* ---- abas e alternadores ---- */
+tabbar .box { background-color: transparent; box-shadow: none; }
+tabbar tab, notebook > header tab, viewswitcher button, toggle-group > toggle { border-radius: 10px; }
+tabbar tab:selected, notebook > header tab:checked, viewswitcher button:checked { background-color: @nv_cartao_hover; }
+notebook, notebook > header, notebook > stack { background-color: transparent; border-color: @nv_linha; }
+notebook > header tab:checked { box-shadow: inset 0 -2px @nv_aro; }
+
+/* ---- rolagem fina: 3 px ---- */
+scrollbar, scrollbar > range > trough { background: transparent; border: none; box-shadow: none; }
+scrollbar > range > trough > slider { min-width: 3px; min-height: 3px; margin: 2px; border: none; border-radius: 3px; background-color: @nv_linha_forte; }
+scrollbar.vertical > range > trough > slider { min-height: 40px; }
+scrollbar.horizontal > range > trough > slider { min-width: 40px; }
+scrollbar > range > trough > slider:hover { background-color: alpha(@nv_papel, 0.40); }
+separator { background-color: @nv_linha; }

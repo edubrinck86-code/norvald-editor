@@ -1,0 +1,7 @@
+Lista do mercado
+
+1. café
+2. pão
+3. azeite
+
+Texto simples abre direto na edição, como sempre.

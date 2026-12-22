@@ -1,0 +1,18 @@
+/* Norvald v4: cores e vidro comuns ao GTK 3 e ao GTK 4. Espelha norvald_estilo.h.
+   A cor de destaque NÃO está aqui: vem de noctalia.css (@accent_bg_color / @accent_fg_color), que a casca regera.
+   A superfície também vem do tema (@dialog_bg_color = surface). Para o claro: trocar só este arquivo. */
+@define-color nv_tinta   #ece3d3;
+@define-color nv_tinta2  #c3b8a6;
+@define-color nv_tinta3  #a69c89;
+@define-color nv_papel   #e2d2ba;   /* base dos cartões e linhas */
+@define-color nv_vinho   #7a2830;   /* hover do fechar, igual ao norvald-decor */
+
+@define-color nv_vidro        alpha(@dialog_bg_color, 0.72);
+@define-color nv_flutuante    alpha(@popover_bg_color, 0.97);  /* popover não é desfocado: quase opaco */
+@define-color nv_lateral      alpha(@nv_papel, 0.04);
+@define-color nv_cartao       alpha(@nv_papel, 0.09);
+@define-color nv_cartao_hover alpha(@nv_papel, 0.13);
+@define-color nv_quadro       alpha(@nv_papel, 0.11);
+@define-color nv_linha        alpha(@nv_papel, 0.11);
+@define-color nv_linha_forte  alpha(@nv_papel, 0.22);
+@define-color nv_aro          alpha(@accent_bg_color, 0.60);

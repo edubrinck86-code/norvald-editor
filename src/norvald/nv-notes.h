@@ -1,0 +1,60 @@
+/* As notas são arquivos .md numa pasta; caderno = subpasta. Só GIO e nv-md.
+ * SPDX-License-Identifier: GPL-3.0-or-later */
+#pragma once
+
+#include <gio/gio.h>
+
+G_BEGIN_DECLS
+
+typedef struct
+{
+  char   *path;
+  char   *notebook;  /* subpasta relativa; "" é a raiz */
+  char   *name;      /* sem a extensão */
+  char   *snippet;
+  char   *content;
+  char   *folded;    /* nome e conteúdo sem acento, para busca */
+  gint64  mtime;
+} NvNote;
+
+typedef struct
+{
+  GPtrArray *notes;      /* NvNote, da mais recente para a mais antiga */
+  GPtrArray *notebooks;  /* char*, caminhos relativos em ordem */
+  char      *root;
+} NvNotes;
+
+NvNotes    *nv_notes_scan       (const char *root);
+void        nv_notes_free       (NvNotes *notes);
+/* `folded_query` já passado por nv_fold(). */
+gboolean    nv_note_matches     (const NvNote *note,
+                                 const char   *folded_query);
+/* Nota que [[alvo]] aponta, preferindo a pasta `near_dir`. */
+const NvNote *nv_notes_resolve  (const NvNotes *notes,
+                                 const char    *target,
+                                 const char    *near_dir);
+/* Notas que citam `name` com [[name]] ou [[name#…]]. */
+GPtrArray  *nv_notes_backlinks  (const NvNotes *notes,
+                                 const char    *path);
+char       *nv_notes_create     (const char *dir,
+                                 const char *title,
+                                 GError    **error);
+char       *nv_notes_create_notebook (const char *root,
+                                      const char *title,
+                                      GError    **error);
+char       *nv_notes_rename     (const char *path,
+                                 const char *title,
+                                 GError    **error);
+char       *nv_notes_move       (const char *path,
+                                 const char *dir,
+                                 GError    **error);
+/* Manda para a Lixeira e devolve o conteúdo, para o "Desfazer". */
+GBytes     *nv_notes_trash      (const char *path,
+                                 GError    **error);
+gboolean    nv_notes_restore    (const char *path,
+                                 GBytes     *content,
+                                 GError    **error);
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (NvNotes, nv_notes_free)
+
+G_END_DECLS

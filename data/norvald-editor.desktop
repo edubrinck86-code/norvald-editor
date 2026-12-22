@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Editor
+Comment=Abrir e editar textos
+Keywords=texto;editor;markdown;
+Exec=norvald-editor %U
+Icon=norvald-editor
+Terminal=false
+StartupNotify=true
+StartupWMClass=norvald-editor
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/markdown;application/x-zerosize;

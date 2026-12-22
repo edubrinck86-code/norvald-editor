@@ -1,0 +1,8 @@
+/* Valores de reserva no claro. */
+@define-color nv_tinta2  #5f564a;
+@define-color nv_tinta3  #7b7163;
+@define-color nv_lateral      alpha(#4a3b28, 0.04);
+@define-color nv_cartao       alpha(#4a3b28, 0.07);
+@define-color nv_cartao_hover alpha(#4a3b28, 0.11);
+@define-color nv_linha        alpha(#4a3b28, 0.14);
+@define-color nv_linha_forte  alpha(#4a3b28, 0.28);

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Notas
+Comment=Cadernos e notas em markdown
+Keywords=notas;caderno;markdown;
+Exec=norvald-editor --notas
+Icon=norvald-editor
+Terminal=false
+StartupNotify=true
+Categories=Utility;
