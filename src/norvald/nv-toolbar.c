@@ -27,7 +27,7 @@ static const Shortcut shortcuts[] = {
   { "☑", "Tarefa", NULL, NULL, "- [ ] ", NULL },
   { "❝", "Citação", NULL, NULL, "> ", NULL },
   { "▦", "Tabela", NULL, NULL, NULL, "| Coluna | Valor |\n|:--|--:|\n| a | 1 |\n" },
-  { "❗", "Aviso", NULL, NULL, NULL, "> [!aviso] Atenção\n> Texto do aviso.\n" },
+  { "<b>!</b>", "Aviso", NULL, NULL, NULL, "> [!aviso] Atenção\n> Texto do aviso.\n" },
   { "{ }", "Bloco de código", NULL, NULL, NULL, "```\n\n```\n" },
 };
 

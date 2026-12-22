@@ -28,11 +28,12 @@ tema() { # escuro | claro
   printf '@import url("noctalia.css");\n@import url("norvald.css");\n' > "$T/config/gtk-4.0/gtk.css"
 }
 
-tecla() { wtype "$@"; sleep 0.8; }
+# cada wtype cria um teclado novo: a pausa dá tempo de o app ler o mapa dele
+tecla() { wtype -s 400 "$@"; sleep 0.8; }
 ctrl() { tecla -M ctrl -k "$1" -m ctrl; }
 ctrl_shift() { tecla -M ctrl -M shift -k "$1" -m shift -m ctrl; }
 foto() { sleep 1; grim "$SAIDA/$1.png"; echo "captura $1"; }
-abrir() { norvald-editor "$@" >>"$SAIDA/app.log" 2>&1 & sleep 3; }
+abrir() { norvald-editor "$@" >>"$SAIDA/app.log" 2>&1 & sleep 3; swaymsg '[title=".*"] focus' >/dev/null; sleep 0.5; }
 fechar() {
   ctrl q
   for _ in $(seq 20); do pgrep -x norvald-editor >/dev/null || break; sleep 0.3; done
@@ -52,6 +53,11 @@ done
 export WAYLAND_DISPLAY=$(basename "$S")
 export SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.*.sock | head -1)
 
+# um teclado parado, para a tela virtual sempre ter um
+wtype -s 900000 &
+TECLADO=$!
+sleep 1
+
 gsettings set br.com.norvald.editor notes-folder "$N"
 tema escuro
 
@@ -60,6 +66,7 @@ abrir --notas
 foto 00-notas
 abrir "$N/Casa/Jardim.md"
 confere "app_id é norvald-editor" sh -c 'swaymsg -t get_tree | grep -q "\"app_id\": \"norvald-editor\""'
+swaymsg -t get_tree | grep -E '"(app_id|name|type)"'
 foto 01-notas-leitura
 ctrl e
 foto 02-notas-edicao
@@ -140,5 +147,5 @@ confere "o rascunho está guardado" grep -rq "rascunho" "$T/data/norvald-editor"
 pkill -x norvald-editor; sleep 1
 
 grep -iE "critical|segmentation|Gtk-WARNING|GLib.*WARNING" "$SAIDA/app.log" | sort | uniq -c | head -40
-kill $SWAY
+kill $TECLADO $SWAY
 exit $FALHAS
