@@ -15,6 +15,9 @@ typedef struct
   char   *content;
   char   *folded;    /* nome e conteúdo sem acento, para busca */
   gint64  mtime;
+  gboolean   pinned;  /* "fixada: sim" no cabeçalho */
+  gboolean   ai;      /* "origem: ia" no cabeçalho */
+  GPtrArray *tags;    /* char*, com o "#" */
 } NvNote;
 
 typedef struct
@@ -26,6 +29,14 @@ typedef struct
 
 NvNotes    *nv_notes_scan       (const char *root);
 void        nv_notes_free       (NvNotes *notes);
+/* Etiquetas de todas as notas, sem repetir, em ordem. */
+GPtrArray  *nv_notes_tags       (const NvNotes *notes);
+gboolean    nv_note_has_tag     (const NvNote *note,
+                                 const char   *tag);
+/* Regrava o cabeçalho sem mudar a data da nota. */
+gboolean    nv_notes_set_pinned (const char *path,
+                                 gboolean    pinned,
+                                 GError    **error);
 /* `folded_query` já passado por nv_fold(). */
 gboolean    nv_note_matches     (const NvNote *note,
                                  const char   *folded_query);

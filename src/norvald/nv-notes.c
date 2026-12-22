@@ -6,6 +6,7 @@
 #include <glib/gstdio.h>
 #include <nv_md.h>
 
+#include "nv-front.h"
 #include "nv-logic.h"
 #include "nv-notes.h"
 
@@ -24,6 +25,7 @@ note_free (gpointer data)
   g_free (note->snippet);
   g_free (note->content);
   g_free (note->folded);
+  g_ptr_array_unref (note->tags);
   g_free (note);
 }
 
@@ -99,6 +101,37 @@ make_snippet (const char *content)
 }
 
 static void
+read_meta (NvNote *note)
+{
+  g_autofree char *pinned = nv_front_get (note->content, "fixada");
+  g_autofree char *origin = nv_front_get (note->content, "origem");
+
+  note->pinned = pinned != NULL && g_ascii_strcasecmp (pinned, "sim") == 0;
+  note->ai = origin != NULL && g_ascii_strcasecmp (origin, "ia") == 0;
+  note->tags = g_ptr_array_new_with_free_func (g_free);
+
+  if (strchr (note->content, '#') != NULL)
+    {
+      nv_md_doc *doc = nv_md_parse (note->content, strlen (note->content));
+
+      for (size_t i = 0; i < nv_md_n_links (doc); i++)
+        {
+          g_autofree char *tag = NULL;
+          nv_md_run run;
+
+          nv_md_get_link (doc, i, &run);
+          if (run.kind != NV_MD_TAG)
+            continue;
+
+          tag = g_strconcat ("#", run.target[0] == '#' ? run.target + 1 : run.target, NULL);
+          if (!nv_note_has_tag (note, tag))
+            g_ptr_array_add (note->tags, g_steal_pointer (&tag));
+        }
+      nv_md_free (doc);
+    }
+}
+
+static void
 scan_dir (NvNotes    *notes,
           const char *dir,
           const char *relative,
@@ -140,6 +173,7 @@ scan_dir (NvNotes    *notes,
           note->content = read_start (path);
           note->snippet = make_snippet (note->content);
           note->mtime = st.st_mtime;
+          read_meta (note);
           both = g_strconcat (note->name, "\n", note->content, NULL);
           note->folded = nv_fold (both);
           g_ptr_array_add (notes->notes, note);
@@ -153,6 +187,9 @@ by_mtime (gconstpointer a,
 {
   const NvNote *na = *(const NvNote **)a;
   const NvNote *nb = *(const NvNote **)b;
+
+  if (na->pinned != nb->pinned)
+    return na->pinned ? -1 : 1;
 
   if (na->mtime != nb->mtime)
     return na->mtime < nb->mtime ? 1 : -1;
@@ -435,4 +472,76 @@ nv_notes_restore (const char *path,
   const char *data = g_bytes_get_data (content, &len);
 
   return write_new (path, data ? data : "", len, error);
+}
+
+gboolean
+nv_note_has_tag (const NvNote *note,
+                 const char   *tag)
+{
+  g_autofree char *wanted = nv_fold (tag);
+
+  for (guint i = 0; i < note->tags->len; i++)
+    {
+      g_autofree char *have = nv_fold (g_ptr_array_index (note->tags, i));
+
+      if (g_str_equal (have, wanted))
+        return TRUE;
+    }
+
+  return FALSE;
+}
+
+GPtrArray *
+nv_notes_tags (const NvNotes *notes)
+{
+  g_autoptr(GHashTable) seen = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
+  GPtrArray *tags = g_ptr_array_new_with_free_func (g_free);
+
+  for (guint i = 0; i < notes->notes->len; i++)
+    {
+      const NvNote *note = g_ptr_array_index (notes->notes, i);
+
+      for (guint t = 0; t < note->tags->len; t++)
+        {
+          const char *tag = g_ptr_array_index (note->tags, t);
+
+          if (g_hash_table_add (seen, nv_fold (tag)))
+            g_ptr_array_add (tags, g_strdup (tag));
+        }
+    }
+  g_ptr_array_sort (tags, by_name);
+
+  return tags;
+}
+
+gboolean
+nv_notes_set_pinned (const char *path,
+                     gboolean    pinned,
+                     GError    **error)
+{
+  g_autoptr(GFile) file = g_file_new_for_path (path);
+  g_autoptr(GFileInfo) info = NULL;
+  g_autofree char *content = NULL;
+  g_autofree char *changed = NULL;
+  gsize len = 0;
+
+  if (!(info = g_file_query_info (file, G_FILE_ATTRIBUTE_TIME_MODIFIED "," G_FILE_ATTRIBUTE_TIME_MODIFIED_USEC,
+                                  G_FILE_QUERY_INFO_NONE, NULL, error)) ||
+      !g_file_load_contents (file, NULL, &content, &len, NULL, error))
+    return FALSE;
+
+  if (strlen (content) != len || !g_utf8_validate (content, len, NULL))
+    {
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "A nota não é texto UTF-8");
+      return FALSE;
+    }
+
+  changed = nv_front_set (content, "fixada", pinned ? "sim" : NULL);
+  if (!g_file_replace_contents (file, changed, strlen (changed), NULL, FALSE, G_FILE_CREATE_NONE, NULL, NULL, error))
+    return FALSE;
+
+  /* fixar não é editar: a nota não vai para "Hoje" */
+  g_file_set_attributes_from_info (file, info, G_FILE_QUERY_INFO_NONE, NULL, NULL);
+
+  return TRUE;
 }

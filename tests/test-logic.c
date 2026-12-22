@@ -4,6 +4,8 @@
 #include <glib/gstdio.h>
 #include <string.h>
 
+#include "nv-front.h"
+#include "nv-group.h"
 #include "nv-logic.h"
 #include "nv-notes.h"
 
@@ -109,6 +111,73 @@ test_notes (void)
   g_assert_cmpstr (content, ==, "# Roteiro\n\n");
 }
 
+static void
+test_front (void)
+{
+  static const char *cases[] = { "# a\nb\n", "# a\r\nb\r\n", "\xEF\xBB\xBF# a\n", "sem quebra", "" };
+
+  for (guint i = 0; i < G_N_ELEMENTS (cases); i++)
+    {
+      g_autofree char *pinned = nv_front_set (cases[i], "fixada", "sim");
+      g_autofree char *back = nv_front_set (pinned, "fixada", NULL);
+
+      check_str (nv_front_get (pinned, "fixada"), "sim");
+      g_assert_cmpstr (back, ==, cases[i]);
+    }
+
+  check_str (nv_front_set ("---\r\norigem: ia\r\n---\r\nx", "fixada", "sim"),
+             "---\r\norigem: ia\r\nfixada: sim\r\n---\r\nx");
+  check_str (nv_front_set ("---\norigem: ia\nfixada: sim\n---\nx", "fixada", NULL), "---\norigem: ia\n---\nx");
+  check_str (nv_front_get ("---\nOrigem: \"ia\"\n---\n", "origem"), "ia");
+  g_assert_null (nv_front_get ("texto\n---\norigem: ia\n---\n", "origem"));
+}
+
+static void
+test_group (void)
+{
+  g_autoptr(GDateTime) now = g_date_time_new_local (2026, 12, 22, 9, 0, 0);
+  static const struct { int y, m, d; const char *group; } cases[] = {
+    { 2026, 12, 22, "Hoje" }, { 2026, 12, 21, "Ontem" }, { 2026, 12, 17, "7 dias" },
+    { 2026, 12, 15, "Dezembro" }, { 2026, 3, 1, "Março" }, { 2025, 12, 31, "Dezembro de 2025" },
+  };
+
+  for (guint i = 0; i < G_N_ELEMENTS (cases); i++)
+    {
+      g_autoptr(GDateTime) then = g_date_time_new_local (cases[i].y, cases[i].m, cases[i].d, 23, 0, 0);
+
+      check_str (nv_date_group (then, now, FALSE), cases[i].group);
+    }
+  check_str (nv_date_group (now, now, TRUE), "Fixadas");
+}
+
+static void
+test_tags (void)
+{
+  g_autofree char *root = g_dir_make_tmp ("nv-XXXXXX", NULL);
+  g_autofree char *a = g_build_filename (root, "a.md", NULL);
+  g_autofree char *b = g_build_filename (root, "b.md", NULL);
+  g_autoptr(NvNotes) notes = NULL;
+  g_autoptr(NvNotes) again = NULL;
+  g_autoptr(GPtrArray) tags = NULL;
+  g_autoptr(GError) error = NULL;
+  const NvNote *note;
+
+  write_file (a, "---\norigem: ia\n---\nsobre #Horta e `#codigo`\n");
+  write_file (b, "mais #horta e #muro\n");
+  notes = nv_notes_scan (root);
+  tags = nv_notes_tags (notes);
+  g_assert_cmpuint (tags->len, ==, 2);
+  note = nv_notes_resolve (notes, "a", root);
+  g_assert_true (note->ai);
+  g_assert_false (note->pinned);
+  g_assert_true (nv_note_has_tag (note, "#horta"));
+
+  g_assert_true (nv_notes_set_pinned (b, TRUE, &error));
+  g_assert_no_error (error);
+  again = nv_notes_scan (root);
+  g_assert_true (((NvNote *)g_ptr_array_index (again->notes, 0))->pinned);
+}
+
 int
 main (int argc, char *argv[])
 {
@@ -116,6 +185,9 @@ main (int argc, char *argv[])
   g_test_add_func ("/nomes", test_names);
   g_test_add_func ("/ligacoes", test_links);
   g_test_add_func ("/notas", test_notes);
+  g_test_add_func ("/cabecalho", test_front);
+  g_test_add_func ("/grupos", test_group);
+  g_test_add_func ("/etiquetas-e-fixar", test_tags);
 
   return g_test_run ();
 }

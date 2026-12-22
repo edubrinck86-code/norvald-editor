@@ -72,6 +72,8 @@ nv_inc = include_directories('norvald', 'render', '.')
 
 # Lógica sem tela, testável sozinha.
 nv_core_sources = files(
+  'norvald/nv-front.c',
+  'norvald/nv-group.c',
   'norvald/nv-logic.c',
   'norvald/nv-notes.c',
   'norvald/nv-fidelity.c',

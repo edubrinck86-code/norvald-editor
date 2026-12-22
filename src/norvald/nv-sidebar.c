@@ -10,6 +10,7 @@
 #include "editor-session.h"
 
 #include "nv-autosave.h"
+#include "nv-group.h"
 #include "nv-index.h"
 #include "nv-logic.h"
 #include "nv-settings.h"
@@ -29,6 +30,9 @@ typedef struct
   GtkListBox      *notes;
   GtkSearchEntry  *search;
   GtkLabel        *heading;
+  GtkWidget       *tags;       /* etiquetas */
+  GtkWidget       *tags_title;
+  char            *tag;        /* filtro por etiqueta, ou NULL */
   char            *selected;
   char            *current;
   guint            filling : 1;
@@ -55,6 +59,7 @@ sidebar_free (gpointer data)
 
   g_free (self->selected);
   g_free (self->current);
+  g_free (self->tag);
   g_free (self);
 }
 
@@ -294,6 +299,34 @@ trash (Sidebar    *self,
 }
 
 static void
+set_pinned (Sidebar    *self,
+            const char *path)
+{
+  g_autoptr(GError) error = NULL;
+  const NvNotes *notes = nv_index_notes (nv_index_get ());
+  gboolean pinned = FALSE;
+  gboolean was_open = FALSE;
+
+  for (guint i = 0; i < notes->notes->len; i++)
+    {
+      const NvNote *note = g_ptr_array_index (notes->notes, i);
+
+      if (g_str_equal (note->path, path))
+        pinned = note->pinned;
+    }
+
+  if (!release_page (self, path, &was_open))
+    return;
+
+  if (!nv_notes_set_pinned (path, !pinned, &error))
+    toast (self, error->message);
+
+  nv_index_refresh (nv_index_get ());
+  if (was_open)
+    nv_window_open_note (self->window, path, NULL);
+}
+
+static void
 on_menu_item (GtkButton *button,
               Sidebar   *self)
 {
@@ -304,7 +337,9 @@ on_menu_item (GtkButton *button,
   if (popover != NULL)
     gtk_popover_popdown (GTK_POPOVER (popover));
 
-  if (g_str_equal (what, "rename"))
+  if (g_str_equal (what, "pin"))
+    set_pinned (self, path);
+  else if (g_str_equal (what, "rename"))
     {
       g_autofree char *base = g_path_get_basename (path);
       char *dot = strrchr (base, '.');
@@ -321,10 +356,11 @@ on_menu_item (GtkButton *button,
 
 static GtkWidget *
 note_menu (Sidebar    *self,
-           const char *path)
+           const char *path,
+           gboolean    pinned)
 {
-  static const struct { const char *what, *label; } items[] = {
-    { "rename", "Renomear…" }, { "move", "Mover para…" }, { "trash", "Apagar (Lixeira)" },
+  const struct { const char *what, *label; } items[] = {
+    { "pin", pinned ? "Desafixar" : "Fixar" }, { "rename", "Renomear…" }, { "move", "Mover para…" }, { "trash", "Apagar (Lixeira)" },
   };
   GtkWidget *menu = gtk_menu_button_new ();
   GtkWidget *popover = gtk_popover_new ();
@@ -360,6 +396,8 @@ add_note_row (Sidebar      *self,
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 4);
   GtkWidget *text = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
   g_autofree char *date = when (note->mtime);
+  g_autoptr(GDateTime) then = g_date_time_new_from_unix_local (note->mtime);
+  g_autoptr(GDateTime) now = g_date_time_new_now_local ();
   g_autofree char *foot = note->notebook[0] ? g_strdup_printf ("%s · %s", date, note->notebook) : g_strdup (date);
 
   gtk_widget_set_hexpand (text, TRUE);
@@ -368,9 +406,10 @@ add_note_row (Sidebar      *self,
     gtk_box_append (GTK_BOX (text), text_label (note->snippet, "nv-resumo", 2));
   gtk_box_append (GTK_BOX (text), text_label (foot, "nv-data", 1));
   gtk_box_append (GTK_BOX (box), text);
-  gtk_box_append (GTK_BOX (box), note_menu (self, note->path));
+  gtk_box_append (GTK_BOX (box), note_menu (self, note->path, note->pinned));
   gtk_list_box_row_set_child (GTK_LIST_BOX_ROW (row), box);
   g_object_set_data_full (G_OBJECT (row), "nv-path", g_strdup (note->path), g_free);
+  g_object_set_data_full (G_OBJECT (row), "nv-group", nv_date_group (then, now, note->pinned), g_free);
   gtk_list_box_append (self->notes, row);
 
   if (g_strcmp0 (note->path, self->current) == 0)
@@ -401,12 +440,16 @@ fill_notes (Sidebar *self)
 
   gtk_label_set_label (self->heading,
                        query[0] ? "Resultados" :
+                       self->tag ? self->tag :
                        g_str_equal (self->selected, ALL) ? "Todas as notas" :
                        g_str_equal (self->selected, RECENT) ? "Recentes" : self->selected);
 
   for (guint i = 0; i < notes->notes->len; i++)
     {
       const NvNote *note = g_ptr_array_index (notes->notes, i);
+
+      if (self->tag != NULL && !nv_note_has_tag (note, self->tag))
+        continue;
 
       if (query[0])
         {
@@ -418,7 +461,7 @@ fill_notes (Sidebar *self)
           if (shown >= N_RECENT)
             break;
         }
-      else if (!g_str_equal (self->selected, ALL) && !in_notebook (note, self->selected))
+      else if (self->tag == NULL && !g_str_equal (self->selected, ALL) && !in_notebook (note, self->selected))
         continue;
 
       add_note_row (self, note);
@@ -447,6 +490,52 @@ add_notebook_row (Sidebar    *self,
     gtk_list_box_select_row (self->notebooks, GTK_LIST_BOX_ROW (row));
 }
 
+static void fill_tags (Sidebar *self);
+
+/* Um clique filtra; outro clique tira o filtro. */
+static void
+on_tag_clicked (GtkButton *button,
+                Sidebar   *self)
+{
+  const char *tag = gtk_button_get_label (button);
+  gboolean same = g_strcmp0 (tag, self->tag) == 0;
+
+  g_free (self->tag);
+  self->tag = same ? NULL : g_strdup (tag);
+  fill_tags (self);
+  fill_notes (self);
+}
+
+static void
+fill_tags (Sidebar *self)
+{
+  g_autoptr(GPtrArray) tags = nv_notes_tags (nv_index_notes (nv_index_get ()));
+  GtkWidget *child;
+  gboolean found = FALSE;
+
+  while ((child = gtk_widget_get_first_child (self->tags)))
+    gtk_flow_box_remove (GTK_FLOW_BOX (self->tags), child);
+
+  for (guint i = 0; i < tags->len; i++)
+    {
+      const char *tag = g_ptr_array_index (tags, i);
+      GtkWidget *chip = gtk_button_new_with_label (tag);
+
+      gtk_widget_add_css_class (chip, "nv-ficha");
+      if (g_strcmp0 (tag, self->tag) == 0)
+        {
+          gtk_widget_add_css_class (chip, "suggested-action");
+          found = TRUE;
+        }
+      g_signal_connect (chip, "clicked", G_CALLBACK (on_tag_clicked), self);
+      gtk_flow_box_append (GTK_FLOW_BOX (self->tags), chip);
+    }
+
+  if (!found)
+    g_clear_pointer (&self->tag, g_free);
+  gtk_widget_set_visible (self->tags_title, tags->len > 0);
+}
+
 static void
 fill_all (Sidebar *self)
 {
@@ -472,6 +561,7 @@ fill_all (Sidebar *self)
     }
   self->filling = FALSE;
 
+  fill_tags (self);
   fill_notes (self);
 }
 
@@ -486,7 +576,31 @@ on_notebook_selected (GtkListBox    *list,
   g_free (self->selected);
   self->selected = g_strdup (g_object_get_data (G_OBJECT (row), "nv-id"));
   gtk_editable_set_text (GTK_EDITABLE (self->search), "");
+  g_clear_pointer (&self->tag, g_free);
+  fill_tags (self);
   fill_notes (self);
+}
+
+static void
+group_header (GtkListBoxRow *row,
+              GtkListBoxRow *before,
+              gpointer       data)
+{
+  const char *group = g_object_get_data (G_OBJECT (row), "nv-group");
+  const char *previous = before ? g_object_get_data (G_OBJECT (before), "nv-group") : NULL;
+
+  if (group == NULL || g_strcmp0 (group, previous) == 0)
+    {
+      gtk_list_box_row_set_header (row, NULL);
+    }
+  else
+    {
+      GtkWidget *label = gtk_label_new (group);
+
+      gtk_label_set_xalign (GTK_LABEL (label), 0);
+      gtk_widget_add_css_class (label, "nv-grupo");
+      gtk_list_box_row_set_header (row, label);
+    }
 }
 
 static void
@@ -595,6 +709,9 @@ nv_sidebar_new (EditorWindow *window)
   GtkWidget *new_note = gtk_button_new_from_icon_name ("list-add-symbolic");
   GtkWidget *new_notebook = gtk_button_new_with_label ("Novo caderno");
   GtkWidget *empty = gtk_label_new ("Nada aqui ainda");
+  GtkWidget *tags = gtk_flow_box_new ();
+  GtkWidget *tags_title = gtk_label_new ("Etiquetas");
+  GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
 
   self->window = window;
   self->toasts = ADW_TOAST_OVERLAY (toasts);
@@ -615,7 +732,17 @@ nv_sidebar_new (EditorWindow *window)
   gtk_widget_add_css_class (notebooks, "navigation-sidebar");
   gtk_widget_add_css_class (new_notebook, "flat");
   gtk_box_append (GTK_BOX (left), label);
-  gtk_box_append (GTK_BOX (left), scrolled (notebooks));
+  self->tags = tags;
+  self->tags_title = tags_title;
+  gtk_flow_box_set_selection_mode (GTK_FLOW_BOX (tags), GTK_SELECTION_NONE);
+  gtk_flow_box_set_max_children_per_line (GTK_FLOW_BOX (tags), 4);
+  gtk_widget_set_valign (tags, GTK_ALIGN_START);
+  gtk_label_set_xalign (GTK_LABEL (tags_title), 0);
+  gtk_widget_add_css_class (tags_title, "nv-rotulo");
+  gtk_box_append (GTK_BOX (column), notebooks);
+  gtk_box_append (GTK_BOX (column), tags_title);
+  gtk_box_append (GTK_BOX (column), tags);
+  gtk_box_append (GTK_BOX (left), scrolled (column));
   gtk_box_append (GTK_BOX (left), new_notebook);
 
   gtk_search_entry_set_placeholder_text (GTK_SEARCH_ENTRY (search), "Buscar em todas");
@@ -629,6 +756,7 @@ nv_sidebar_new (EditorWindow *window)
   gtk_widget_add_css_class (notes, "nv-lista");
   gtk_widget_add_css_class (empty, "nv-data");
   gtk_list_box_set_placeholder (GTK_LIST_BOX (notes), empty);
+  gtk_list_box_set_header_func (GTK_LIST_BOX (notes), group_header, NULL, NULL);
   gtk_box_append (GTK_BOX (right), top);
   gtk_box_append (GTK_BOX (right), heading);
   gtk_box_append (GTK_BOX (right), scrolled (notes));
