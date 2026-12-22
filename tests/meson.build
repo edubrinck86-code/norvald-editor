@@ -3,10 +3,15 @@ inc = [include_directories('..'), nv_inc]
 asserts = ['-UG_DISABLE_ASSERT', '-UG_DISABLE_CAST_CHECKS']
 sample = meson.project_source_root() / 'nv-md' / 'test' / 'amostra.md'
 
+# a Lixeira não funciona em /tmp do contêiner: tudo numa pasta do build
+here = meson.current_build_dir()
+logic_env = ['HOME=' + here, 'TMPDIR=' + here, 'XDG_DATA_HOME=' + here / 'data']
+
 test('logica', executable('test-logic', ['test-logic.c', nv_core_sources],
   include_directories: inc,
   c_args: asserts,
-  dependencies: [libglib_dep, libgtksourceview_dep, nv_md_dep]))
+  dependencies: [libglib_dep, libgtksourceview_dep, nv_md_dep]),
+  env: logic_env)
 
 test('fidelidade', executable('test-fidelity', ['test-fidelity.c', '../src/norvald/nv-fidelity.c'],
   include_directories: inc,
