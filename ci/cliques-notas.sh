@@ -85,7 +85,7 @@ sleep 2
 confere "renomear atualiza o [[ ]]" grep -q '\[\[Ideia renomeada\]\]' "$N/Rascunho.md"
 foto 27-renomeada
 # o "Desfazer" do aviso, embaixo
-clique 502 747
+clique 382 747
 sleep 2
 confere "desfazer devolve as ligações byte a byte" cmp -s "$T/antes-das-ligacoes" "$N/Rascunho.md"
 # a nota do teste volta a ser a primeira da lista
