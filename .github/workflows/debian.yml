@@ -37,7 +37,7 @@ jobs:
           apt-get install -qy --no-install-recommends git ca-certificates gcc g++ meson ninja-build pkg-config gettext \
             libglib2.0-dev libglib2.0-bin libgtk-4-dev libadwaita-1-dev libgtksourceview-5-dev libspelling-1-dev \
             libeditorconfig-dev libmd4c-dev desktop-file-utils gtk-update-icon-cache adwaita-icon-theme librsvg2-common fonts-noto-color-emoji \
-            curl fontconfig fonts-dejavu-core locales dbus sway swaybg grim wtype wlrctl procps xvfb xauth
+            curl fontconfig fonts-dejavu-core locales dbus sway swaybg grim wtype procps xvfb xauth xdotool imagemagick
           echo 'pt_BR.UTF-8 UTF-8' >> /etc/locale.gen
           locale-gen
       - name: Fontes (Google Fonts, licença OFL)
@@ -62,6 +62,9 @@ jobs:
           meson install -C build
       - name: Telas e comportamento
         run: dbus-run-session -- ci/telas.sh
+      - name: Cliques e atalhos
+        if: success() || failure()
+        run: xvfb-run -a -s "-screen 0 1280x820x24" dbus-run-session -- ci/cliques.sh
       - uses: actions/upload-artifact@v6
         if: always()
         with:

@@ -32,9 +32,6 @@ tema() { # escuro | claro
 tecla() { wtype -s 400 "$@"; sleep 0.8; }
 ctrl() { tecla -M ctrl -k "$1" -m ctrl; }
 ctrl_shift() { tecla -M ctrl -M shift -k "$1" -m shift -m ctrl; }
-# clique de verdade, em coordenadas da tela (a janela é sempre do mesmo tamanho e lugar)
-clique() { wlrctl pointer move -4000 -4000; wlrctl pointer move "$1" "$2"; sleep 0.3; wlrctl pointer click; sleep 1; }
-indice() { gsettings get br.com.norvald.editor show-outline; }
 foto() { sleep 1; grim "$SAIDA/$1.png"; echo "captura $1"; }
 abrir() { norvald-editor "$@" >>"$SAIDA/app.log" 2>&1 & sleep 3; swaymsg '[title=".*"] focus' >/dev/null; sleep 0.5; }
 fechar() {
@@ -71,25 +68,8 @@ abrir "$N/Casa/Jardim.md"
 confere "app_id é norvald-editor" sh -c 'swaymsg -t get_tree | grep -q "\"app_id\": \"norvald-editor\""'
 swaymsg -t get_tree | grep -E '"(app_id|name|type)"'
 foto 01-notas-leitura
-# olhinho e índice pelo clique
-clique 1170 59
+ctrl e
 foto 02-notas-edicao
-clique 1170 59
-clique 1210 59
-confere "um clique abre o índice" test "$(indice)" = true
-foto 03-notas-indice
-# marcar a tarefa lendo muda um byte só
-cp "$N/Casa/Jardim.md" "$T/antes.md"
-clique 618 391
-sleep 2
-confere "marcar tarefa em leitura muda um byte" test "$(cmp -l "$T/antes.md" "$N/Casa/Jardim.md" | wc -l)" = 1
-confere "a tarefa ficou marcada" grep -q -- '- \[x\] Podar' "$N/Casa/Jardim.md"
-foto 09-tarefa-marcada
-ctrl_shift O
-confere "Ctrl+Shift+O fecha o índice" test "$(indice)" = false
-ctrl_shift F
-foto 04-foco
-tecla -k Escape
 ctrl e
 ctrl End
 tecla -k Return
