@@ -32,10 +32,10 @@ xdotool windowmove "$J" 0 0 windowsize "$J" 1260 800 windowfocus "$J"
 sleep 1.5
 foto 10-clique-inicio
 
-clique 1117 29
+clique 1012 34
 foto 11-olhinho-editando
-clique 1117 29
-clique 1157 29
+clique 1012 34
+clique 1052 34
 confere "um clique abre o índice" test "$(indice)" = true
 foto 03-notas-indice
 
