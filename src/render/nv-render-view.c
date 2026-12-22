@@ -510,6 +510,9 @@ nv_render_view_set_text (NvRenderView *self,
   self->n_widgets = 0;
   g_array_set_size (self->anchors, 0);
 
+  /* o rótulo com o foco vai embora: sem isto o cursor saltava para o título depois de grifar */
+  if (gtk_widget_get_focus_child (self->column) != NULL)
+    gtk_widget_grab_focus (self->scroller);
   while ((child = gtk_widget_get_first_child (self->column)))
     gtk_box_remove (GTK_BOX (self->column), child);
 
@@ -614,13 +617,16 @@ onde_no_rotulo (NvRenderView *self,
   PangoLayout *layout = gtk_label_get_layout (label);
   PangoRectangle p, u;
   graphene_point_t in, out;
-  int lx, ly, x0, x1;
+  int lx, ly, x0, x1, linha_a, linha_b, x;
 
   gtk_label_get_layout_offsets (label, &lx, &ly);
   pango_layout_index_to_pos (layout, a, &p);
   pango_layout_index_to_pos (layout, b, &u);
   x0 = p.x / PANGO_SCALE;
-  x1 = u.y == p.y ? u.x / PANGO_SCALE : pango_layout_get_width (layout) / PANGO_SCALE;
+  /* pela linha, não pela altura: o número da nota fica mais alto que o texto */
+  pango_layout_index_to_line_x (layout, a, FALSE, &linha_a, &x);
+  pango_layout_index_to_line_x (layout, b, FALSE, &linha_b, &x);
+  x1 = linha_a == linha_b ? u.x / PANGO_SCALE : pango_layout_get_width (layout) / PANGO_SCALE;
   in = GRAPHENE_POINT_INIT ((float)(lx + x0), (float)(ly + p.y / PANGO_SCALE));
   if (!gtk_widget_compute_point (GTK_WIDGET (label), GTK_WIDGET (self), &in, &out))
     return FALSE;

@@ -80,7 +80,7 @@ nv_render_style_ensure (void)
                           NV_MD_MARCA_TAREFA, NV_MD_MARCA_TAREFA, NV_MD_CANTO);
 
   g_string_append (css,
-                   "popover.nv-barrinha > contents { padding: 4px; }\n"
+                   "popover.nv-barrinha > contents { padding: 4px; font-family: \"" NV_MD_FONTE_TEXTO "\"; }\n"
                    "popover.nv-barrinha button { min-height: 26px; padding: 0 10px; border-radius: 9px; font-weight: 400; }\n"
                    "popover.nv-barrinha label { padding: 0 4px; }\n");
 
