@@ -6,6 +6,9 @@
 
 G_BEGIN_DECLS
 
+/* A 35%. O cobre da Biblioteca: o mesmo grifo na leitura e na edição. */
+#define NV_COR_GRIFO "#c8834f"
+
 #define NV_TYPE_RENDER_VIEW (nv_render_view_get_type ())
 G_DECLARE_FINAL_TYPE (NvRenderView, nv_render_view, NV, RENDER_VIEW, AdwBin)
 

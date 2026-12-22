@@ -150,8 +150,7 @@ live_cb (gpointer data)
 
   gtk_widget_get_color (GTK_WIDGET (self->page->view), &color);
   color.alpha = .38;
-  if (!gtk_style_context_lookup_color (gtk_widget_get_style_context (GTK_WIDGET (self->page->view)), "warning_color", &grifo))
-    gdk_rgba_parse (&grifo, "#d9a03a");
+  gdk_rgba_parse (&grifo, NV_COR_GRIFO);
   grifo.alpha = .35;
   nv_live_apply (buffer, &color, &grifo);
 

@@ -97,26 +97,10 @@ on_activate_link (GtkLabel     *label,
   return TRUE;
 }
 
-/* Cor do tema pelo nome, para o grifo seguir claro e escuro. */
-static char *
-theme_color (GtkWidget  *widget,
-             const char *name,
-             const char *fallback)
-{
-  GdkRGBA rgba;
-
-  if (gtk_style_context_lookup_color (gtk_widget_get_style_context (widget), name, &rgba))
-    return g_strdup_printf ("#%02x%02x%02x",
-                            (int)(rgba.red * 255), (int)(rgba.green * 255), (int)(rgba.blue * 255));
-
-  return g_strdup (fallback);
-}
-
 /* Devolve quantos bytes o trecho ocupa na tela. */
 static guint
 append_run (GString         *out,
-            const nv_md_run *run,
-            const char      *highlight)
+            const nv_md_run *run)
 {
   guint tela;
   g_autofree char *text = NULL;
@@ -135,10 +119,7 @@ append_run (GString         *out,
   if (run->style & NV_MD_CODE)
     WRAP ("<span font_family=\"" NV_MD_FONTE_MONO "\" size=\"92%\" background=\"#808080\" background_alpha=\"18%\">", "</span>");
   if (run->style & NV_MD_HIGHLIGHT)
-    {
-      g_autofree char *tag = g_strdup_printf ("<span background=\"%s\" background_alpha=\"35%%\">", highlight);
-      WRAP (tag, "</span>");
-    }
+    WRAP ("<span background=\"" NV_COR_GRIFO "\" background_alpha=\"35%\">", "</span>");
 #undef WRAP
 
   if (run->style & NV_MD_MATH)
@@ -165,7 +146,6 @@ GtkWidget *
 nv_render_label_new (NvRenderView      *view,
                      const nv_md_block *block)
 {
-  g_autofree char *highlight = NULL;
   g_autoptr(GString) markup = g_string_new (NULL);
   GPtrArray *links = g_ptr_array_new_with_free_func (label_link_free);
   GtkWidget *label = gtk_label_new (NULL);
@@ -173,7 +153,6 @@ nv_render_label_new (NvRenderView      *view,
   nv_md_block_info info;
   guint tela = 0;
 
-  highlight = theme_color (GTK_WIDGET (view), "warning_color", "#d9a03a");
   nv_md_block_get (block, &info);
 
   for (size_t i = 0; i < info.n_runs; i++)
@@ -216,7 +195,7 @@ nv_render_label_new (NvRenderView      *view,
                 g_string_append (markup, "<span background=\"#808080\" background_alpha=\"16%\">❝\xE2\x80\x89");
                 o.tela = tela += strlen ("❝\xE2\x80\x89");
               }
-            tela += append_run (markup, &run, highlight);
+            tela += append_run (markup, &run);
             if (run.citation)
               g_string_append (markup, "</span>");
             if (run.kind == NV_MD_FOOTNOTE_REF)
@@ -236,7 +215,7 @@ nv_render_label_new (NvRenderView      *view,
 
         case NV_MD_TEXT:
         default:
-          tela += append_run (markup, &run, highlight);
+          tela += append_run (markup, &run);
           break;
         }
 
