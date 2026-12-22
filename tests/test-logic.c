@@ -7,6 +7,7 @@
 #include "nv-front.h"
 #include "nv-group.h"
 #include "nv-logic.h"
+#include "nv-trash.h"
 #include "nv-notes.h"
 
 #define check_str(expr, want) G_STMT_START { g_autofree char *_s = (expr); g_assert_cmpstr (_s, ==, (want)); } G_STMT_END
@@ -66,7 +67,8 @@ test_notes (void)
   g_autofree char *renamed = NULL;
   g_autofree char *moved = NULL;
   g_autofree char *content = NULL;
-  g_autoptr(GBytes) trashed = NULL;
+  g_autoptr(GPtrArray) items = NULL;
+  g_autoptr(GPtrArray) after = NULL;
   g_autoptr(NvNotes) notes = NULL;
   g_autoptr(GPtrArray) back = NULL;
   g_autoptr(GError) error = NULL;
@@ -103,12 +105,28 @@ test_notes (void)
   g_assert_nonnull (error);
   g_clear_error (&error);
 
-  trashed = nv_notes_trash (moved, &error);
+  g_assert_true (nv_notes_trash (moved, &error));
   g_assert_no_error (error);
   g_assert_false (g_file_test (moved, G_FILE_TEST_EXISTS));
-  g_assert_true (nv_notes_restore (moved, trashed, &error));
+  items = nv_trash_list (root);
+  g_assert_cmpuint (items->len, ==, 1);
+  g_assert_cmpstr (((NvTrashed *)g_ptr_array_index (items, 0))->path, ==, moved);
+  g_assert_true (nv_trash_undo (root, moved, &error));
   g_assert_true (g_file_get_contents (moved, &content, NULL, NULL));
   g_assert_cmpstr (content, ==, "# Roteiro\n\n");
+
+  /* restaurar não passa por cima; esvaziar apaga de vez só o que é desta pasta */
+  g_assert_true (nv_notes_trash (moved, &error));
+  write_file (moved, "outra\n");
+  g_assert_false (nv_trash_undo (root, moved, &error));
+  g_assert_nonnull (error);
+  g_clear_error (&error);
+  g_clear_pointer (&items, g_ptr_array_unref);
+  items = nv_trash_list (root);
+  g_assert_cmpuint (items->len, ==, 1);
+  g_assert_true (nv_trash_purge (g_ptr_array_index (items, 0), &error));
+  after = nv_trash_list (root);
+  g_assert_cmpuint (after->len, ==, 0);
 }
 
 static void

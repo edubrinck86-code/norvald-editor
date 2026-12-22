@@ -15,11 +15,14 @@
 #include "nv-logic.h"
 #include "nv-settings.h"
 #include "nv-sidebar.h"
+#include "nv-trash.h"
 #include "nv-window.h"
 
 /* Seleções que não são caderno. */
 #define ALL    "\001todas"
 #define RECENT "\001recentes"
+#define AI     "\001ia"
+#define TRASH  "\001lixeira"
 #define N_RECENT 12
 
 typedef struct
@@ -30,6 +33,7 @@ typedef struct
   GtkListBox      *notes;
   GtkSearchEntry  *search;
   GtkLabel        *heading;
+  GtkWidget       *empty_trash;
   GtkWidget       *tags;       /* etiquetas */
   GtkWidget       *tags_title;
   char            *tag;        /* filtro por etiqueta, ou NULL */
@@ -38,13 +42,9 @@ typedef struct
   guint            filling : 1;
 } Sidebar;
 
-typedef struct
-{
-  char   *path;
-  GBytes *content;
-} Undo;
 
 static void fill_notes (Sidebar *self);
+static void fill_all (Sidebar *self);
 
 static Sidebar *
 get_data (GtkWidget *sidebar)
@@ -247,25 +247,15 @@ ask_move (Sidebar    *self,
 }
 
 static void
-undo_free (gpointer data,
-           GClosure *closure)
-{
-  Undo *undo = data;
-
-  g_bytes_unref (undo->content);
-  g_free (undo->path);
-  g_free (undo);
-}
-
-static void
 on_undo (AdwToast *t,
-         Undo     *undo)
+         Sidebar  *self)
 {
   g_autoptr(GError) error = NULL;
 
-  if (!nv_notes_restore (undo->path, undo->content, &error))
-    g_warning ("Não foi possível desfazer: %s", error->message);
+  if (!nv_trash_undo (nv_settings_notes_dir (), g_object_get_data (G_OBJECT (t), "nv-path"), &error))
+    toast (self, error->message);
   nv_index_refresh (nv_index_get ());
+  fill_all (self);
 }
 
 static void
@@ -273,29 +263,89 @@ trash (Sidebar    *self,
        const char *path)
 {
   g_autoptr(GError) error = NULL;
-  g_autoptr(GBytes) content = NULL;
   gboolean was_open = FALSE;
   AdwToast *t;
-  Undo *undo;
 
   if (!release_page (self, path, &was_open))
     return;
 
-  if (!(content = nv_notes_trash (path, &error)))
+  if (!nv_notes_trash (path, &error))
     {
       toast (self, error->message);
       return;
     }
 
-  undo = g_new0 (Undo, 1);
-  undo->path = g_strdup (path);
-  undo->content = g_bytes_ref (content);
   t = adw_toast_new ("Nota na Lixeira");
   adw_toast_set_button_label (t, "Desfazer");
   adw_toast_set_timeout (t, 8);
-  g_signal_connect_data (t, "button-clicked", G_CALLBACK (on_undo), undo, undo_free, 0);
+  g_object_set_data_full (G_OBJECT (t), "nv-path", g_strdup (path), g_free);
+  g_signal_connect (t, "button-clicked", G_CALLBACK (on_undo), self);
   adw_toast_overlay_add_toast (self->toasts, t);
   nv_index_refresh (nv_index_get ());
+}
+
+/* ---- Lixeira ---- */
+
+static void
+on_restore (GtkButton *button,
+            Sidebar   *self)
+{
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GPtrArray) items = nv_trash_list (nv_settings_notes_dir ());
+  const char *file = g_object_get_data (G_OBJECT (button), "nv-file");
+
+  for (guint i = 0; i < items->len; i++)
+    {
+      const NvTrashed *item = g_ptr_array_index (items, i);
+
+      if (g_str_equal (item->file, file) && !nv_trash_restore (item, &error))
+        toast (self, error->message);
+    }
+
+  nv_index_refresh (nv_index_get ());
+  fill_all (self);
+}
+
+static void
+on_empty_response (AdwAlertDialog *dialog,
+                   const char     *response,
+                   Sidebar        *self)
+{
+  g_autoptr(GPtrArray) items = NULL;
+
+  if (!g_str_equal (response, "ok"))
+    return;
+
+  items = nv_trash_list (nv_settings_notes_dir ());
+  for (guint i = 0; i < items->len; i++)
+    {
+      g_autoptr(GError) error = NULL;
+
+      if (!nv_trash_purge (g_ptr_array_index (items, i), &error))
+        toast (self, error->message);
+    }
+  fill_all (self);
+}
+
+static void
+on_empty_trash (GtkButton *button,
+                Sidebar   *self)
+{
+  g_autoptr(GPtrArray) items = nv_trash_list (nv_settings_notes_dir ());
+  g_autofree char *body = g_strdup_printf (items->len == 1 ? "%u nota desta pasta será apagada de vez."
+                                                           : "%u notas desta pasta serão apagadas de vez.",
+                                           items->len);
+  AdwAlertDialog *dialog;
+
+  if (items->len == 0)
+    return;
+
+  dialog = ADW_ALERT_DIALOG (adw_alert_dialog_new ("Esvaziar a Lixeira?", body));
+  adw_alert_dialog_add_responses (dialog, "cancel", "Cancelar", "ok", "Apagar de vez", NULL);
+  adw_alert_dialog_set_default_response (dialog, "cancel");
+  adw_alert_dialog_set_response_appearance (dialog, "ok", ADW_RESPONSE_DESTRUCTIVE);
+  g_signal_connect (dialog, "response", G_CALLBACK (on_empty_response), self);
+  adw_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (self->window));
 }
 
 static void
@@ -398,7 +448,8 @@ add_note_row (Sidebar      *self,
   g_autofree char *date = when (note->mtime);
   g_autoptr(GDateTime) then = g_date_time_new_from_unix_local (note->mtime);
   g_autoptr(GDateTime) now = g_date_time_new_now_local ();
-  g_autofree char *foot = note->notebook[0] ? g_strdup_printf ("%s · %s", date, note->notebook) : g_strdup (date);
+  g_autofree char *place = note->notebook[0] ? g_strdup_printf ("%s · %s", date, note->notebook) : g_strdup (date);
+  g_autofree char *foot = g_strconcat (place, note->ai ? " · escrita pela IA" : "", NULL);
 
   gtk_widget_set_hexpand (text, TRUE);
   gtk_box_append (GTK_BOX (text), text_label (note->name, "nv-nome", 1));
@@ -414,6 +465,38 @@ add_note_row (Sidebar      *self,
 
   if (g_strcmp0 (note->path, self->current) == 0)
     gtk_list_box_select_row (self->notes, GTK_LIST_BOX_ROW (row));
+}
+
+static void
+add_trash_row (Sidebar         *self,
+               const NvTrashed *item)
+{
+  GtkWidget *row = gtk_list_box_row_new ();
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
+  GtkWidget *text = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
+  GtkWidget *restore = gtk_button_new_with_label ("Restaurar");
+  g_autofree char *name = g_path_get_basename (item->path);
+  g_autofree char *day = item->deleted && strlen (item->deleted) >= 10
+    ? g_strdup_printf ("apagada em %.2s/%.2s/%.4s", item->deleted + 8, item->deleted + 5, item->deleted)
+    : g_strdup ("apagada");
+  char *dot = strrchr (name, '.');
+
+  if (dot != NULL)
+    *dot = 0;
+
+  gtk_widget_set_hexpand (text, TRUE);
+  gtk_box_append (GTK_BOX (text), text_label (name, "nv-nome", 1));
+  gtk_box_append (GTK_BOX (text), text_label (day, "nv-data", 1));
+  gtk_widget_add_css_class (restore, "flat");
+  gtk_widget_set_valign (restore, GTK_ALIGN_CENTER);
+  g_object_set_data_full (G_OBJECT (restore), "nv-file", g_strdup (item->file), g_free);
+  g_signal_connect (restore, "clicked", G_CALLBACK (on_restore), self);
+  gtk_box_append (GTK_BOX (box), text);
+  gtk_box_append (GTK_BOX (box), restore);
+  gtk_list_box_row_set_child (GTK_LIST_BOX_ROW (row), box);
+  gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (row), FALSE);
+  gtk_list_box_row_set_selectable (GTK_LIST_BOX_ROW (row), FALSE);
+  gtk_list_box_append (self->notes, row);
 }
 
 static gboolean
@@ -442,7 +525,20 @@ fill_notes (Sidebar *self)
                        query[0] ? "Resultados" :
                        self->tag ? self->tag :
                        g_str_equal (self->selected, ALL) ? "Todas as notas" :
-                       g_str_equal (self->selected, RECENT) ? "Recentes" : self->selected);
+                       g_str_equal (self->selected, RECENT) ? "Recentes" :
+                       g_str_equal (self->selected, AI) ? "Escritas pela IA" :
+                       g_str_equal (self->selected, TRASH) ? "Lixeira" : self->selected);
+
+  gtk_widget_set_visible (self->empty_trash, FALSE);
+  if (g_str_equal (self->selected, TRASH) && !query[0] && !self->tag)
+    {
+      g_autoptr(GPtrArray) items = nv_trash_list (nv_settings_notes_dir ());
+
+      gtk_widget_set_visible (self->empty_trash, items->len > 0);
+      for (guint i = 0; i < items->len; i++)
+        add_trash_row (self, g_ptr_array_index (items, i));
+      return;
+    }
 
   for (guint i = 0; i < notes->notes->len; i++)
     {
@@ -461,7 +557,12 @@ fill_notes (Sidebar *self)
           if (shown >= N_RECENT)
             break;
         }
-      else if (self->tag == NULL && !g_str_equal (self->selected, ALL) && !in_notebook (note, self->selected))
+      else if (self->tag == NULL && g_str_equal (self->selected, AI))
+        {
+          if (!note->ai)
+            continue;
+        }
+      else if (self->tag == NULL && self->selected[0] != '\001' && !in_notebook (note, self->selected))
         continue;
 
       add_note_row (self, note);
@@ -559,6 +660,8 @@ fill_all (Sidebar *self)
 
       add_notebook_row (self, notebook, slash ? slash + 1 : notebook, "folder-symbolic", depth);
     }
+  add_notebook_row (self, AI, "Escritas pela IA", "starred-symbolic", 0);
+  add_notebook_row (self, TRASH, "Lixeira", "user-trash-symbolic", 0);
   self->filling = FALSE;
 
   fill_tags (self);
@@ -630,6 +733,12 @@ on_new_note (GtkButton *button,
     {
       toast (self, error->message);
       return;
+    }
+
+  if (g_str_equal (self->selected, TRASH))
+    {
+      g_free (self->selected);
+      self->selected = g_strdup (ALL);
     }
 
   g_object_set_data (G_OBJECT (g_application_get_default ()), "nv-edit-next", GINT_TO_POINTER (1));
@@ -712,6 +821,7 @@ nv_sidebar_new (EditorWindow *window)
   GtkWidget *tags = gtk_flow_box_new ();
   GtkWidget *tags_title = gtk_label_new ("Etiquetas");
   GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
+  GtkWidget *title = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
 
   self->window = window;
   self->toasts = ADW_TOAST_OVERLAY (toasts);
@@ -756,9 +866,16 @@ nv_sidebar_new (EditorWindow *window)
   gtk_widget_add_css_class (notes, "nv-lista");
   gtk_widget_add_css_class (empty, "nv-data");
   gtk_list_box_set_placeholder (GTK_LIST_BOX (notes), empty);
+  self->empty_trash = gtk_button_new_with_label ("Esvaziar");
+  gtk_widget_add_css_class (self->empty_trash, "flat");
+  gtk_widget_set_visible (self->empty_trash, FALSE);
+  g_signal_connect (self->empty_trash, "clicked", G_CALLBACK (on_empty_trash), self);
+  gtk_widget_set_hexpand (heading, TRUE);
+  gtk_box_append (GTK_BOX (title), heading);
+  gtk_box_append (GTK_BOX (title), self->empty_trash);
   gtk_list_box_set_header_func (GTK_LIST_BOX (notes), group_header, NULL, NULL);
   gtk_box_append (GTK_BOX (right), top);
-  gtk_box_append (GTK_BOX (right), heading);
+  gtk_box_append (GTK_BOX (right), title);
   gtk_box_append (GTK_BOX (right), scrolled (notes));
 
   gtk_box_append (GTK_BOX (columns), left);

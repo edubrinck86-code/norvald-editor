@@ -76,6 +76,7 @@ nv_core_sources = files(
   'norvald/nv-group.c',
   'norvald/nv-logic.c',
   'norvald/nv-notes.c',
+  'norvald/nv-trash.c',
   'norvald/nv-fidelity.c',
 )
 nv_render_sources = files(

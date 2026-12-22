@@ -443,35 +443,13 @@ nv_notes_move (const char *path,
   return move_to (path, target, error);
 }
 
-GBytes *
+gboolean
 nv_notes_trash (const char *path,
                 GError    **error)
 {
   g_autoptr(GFile) file = g_file_new_for_path (path);
-  char *content = NULL;
-  gsize len = 0;
 
-  if (!g_file_load_contents (file, NULL, &content, &len, NULL, error))
-    return NULL;
-
-  if (!g_file_trash (file, NULL, error))
-    {
-      g_free (content);
-      return NULL;
-    }
-
-  return g_bytes_new_take (content, len);
-}
-
-gboolean
-nv_notes_restore (const char *path,
-                  GBytes     *content,
-                  GError    **error)
-{
-  gsize len = 0;
-  const char *data = g_bytes_get_data (content, &len);
-
-  return write_new (path, data ? data : "", len, error);
+  return g_file_trash (file, NULL, error);
 }
 
 gboolean
