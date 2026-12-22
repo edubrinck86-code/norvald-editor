@@ -114,10 +114,10 @@ clique 78 116
 menu
 clique 494 333
 clique 68 268
-clique 478 119
+clique 705 127
 foto 35-esvaziar-confirma
 confere "pedir confirmação não apaga nada" test -n "$(ls -A "$T/data/Trash/files")"
-clique 695 445
+clique 695 450
 sleep 2
 foto 36-esvaziada
 confere "esvaziar apaga de vez" test -z "$(ls -A "$T/data/Trash/files")"

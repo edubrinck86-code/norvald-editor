@@ -70,7 +70,6 @@ swaymsg -t get_tree | grep -E '"(app_id|name|type)"'
 foto 01-notas-leitura
 ctrl e
 foto 02-notas-edicao
-ctrl e
 ctrl End
 tecla -k Return
 tecla "[[Co"
