@@ -1,0 +1,28 @@
+name: Debian
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: debian-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nv-md:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Dependências
+        run: |
+          apt-get update -q
+          apt-get install -qy --no-install-recommends git ca-certificates g++ meson ninja-build pkg-config libmd4c-dev
+      - uses: actions/checkout@v6
+      - name: Biblioteca sozinha
+        run: |
+          meson setup build-md nv-md -Db_sanitize=address,undefined
+          ninja -C build-md
+          meson test -C build-md --print-errorlogs
