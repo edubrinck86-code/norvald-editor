@@ -183,7 +183,11 @@ fill (Complete   *self,
   if (n == 0)
     gtk_popover_popdown (GTK_POPOVER (self->popover));
   else
-    gtk_list_box_select_row (self->list, gtk_list_box_get_row_at_index (self->list, 0));
+    {
+      /* abre já com os itens: a altura sai certa */
+      gtk_popover_popup (GTK_POPOVER (self->popover));
+      gtk_list_box_select_row (self->list, gtk_list_box_get_row_at_index (self->list, 0));
+    }
 }
 
 static void
@@ -204,7 +208,14 @@ ensure_popover (Complete *self)
   self->popover = gtk_popover_new ();
   self->list = GTK_LIST_BOX (gtk_list_box_new ());
   gtk_widget_set_size_request (GTK_WIDGET (self->list), 260, -1);
-  gtk_popover_set_child (GTK_POPOVER (self->popover), GTK_WIDGET (self->list));
+  {
+    /* uma caixa com fundo cheio: o texto de baixo não atravessa a lista */
+    GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+
+    gtk_widget_add_css_class (box, "nv-completar");
+    gtk_box_append (GTK_BOX (box), GTK_WIDGET (self->list));
+    gtk_popover_set_child (GTK_POPOVER (self->popover), box);
+  }
   gtk_popover_set_autohide (GTK_POPOVER (self->popover), FALSE);
   gtk_popover_set_position (GTK_POPOVER (self->popover), GTK_POS_BOTTOM);
   gtk_popover_set_has_arrow (GTK_POPOVER (self->popover), FALSE);
@@ -239,7 +250,6 @@ update_idle (gpointer data)
   gtk_text_view_buffer_to_window_coords (view, GTK_TEXT_WINDOW_WIDGET, rect.x, rect.y, &rect.x, &rect.y);
   rect.width = 1;
   gtk_popover_set_pointing_to (GTK_POPOVER (self->popover), &rect);
-  gtk_popover_popup (GTK_POPOVER (self->popover));
   fill (self, partial);
 
   return G_SOURCE_REMOVE;

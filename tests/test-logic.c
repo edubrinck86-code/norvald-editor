@@ -142,6 +142,23 @@ test_snippet (void)
 }
 
 static void
+test_relink (void)
+{
+  g_autofree char *root = g_dir_make_tmp ("nv-XXXXXX", NULL);
+  g_autofree char *old = g_build_filename (root, "Jardim.md", NULL);
+  g_autofree char *other = g_build_filename (root, "Outra.md", NULL);
+  g_autoptr(NvNotes) notes = NULL;
+  const char *before = "Ver [[jardim]], [[ Jardim.md#Poda | a poda ]] e [[Outra]].\r\n`[[Jardim]]`\r\n\r\n```\r\n[[Jardim]]\r\n```\r\nfim";
+
+  write_file (old, "# Jardim\n");
+  write_file (other, before);
+  notes = nv_notes_scan (root);
+  check_str (nv_notes_relink (notes, before, root, old, "Horta"),
+             "Ver [[Horta]], [[ Horta.md#Poda | a poda ]] e [[Outra]].\r\n`[[Jardim]]`\r\n\r\n```\r\n[[Jardim]]\r\n```\r\nfim");
+  g_assert_null (nv_notes_relink (notes, "nada [[Outra]]", root, old, "Horta"));
+}
+
+static void
 test_front (void)
 {
   static const char *cases[] = { "# a\nb\n", "# a\r\nb\r\n", "\xEF\xBB\xBF# a\n", "sem quebra", "" };
@@ -216,6 +233,7 @@ main (int argc, char *argv[])
   g_test_add_func ("/ligacoes", test_links);
   g_test_add_func ("/notas", test_notes);
   g_test_add_func ("/cabecalho", test_front);
+  g_test_add_func ("/ligacoes-ao-renomear", test_relink);
   g_test_add_func ("/resumo", test_snippet);
   g_test_add_func ("/grupos", test_group);
   g_test_add_func ("/etiquetas-e-fixar", test_tags);

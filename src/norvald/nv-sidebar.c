@@ -142,6 +142,154 @@ release_page (Sidebar    *self,
   return TRUE;
 }
 
+/* ---- ligações que seguem o novo nome ---- */
+
+typedef struct
+{
+  char *path;
+  char *before;
+  char *after;
+} Link;
+
+static void on_undo_links (AdwToast  *t,
+                           Sidebar   *self);
+
+static void
+link_free (gpointer data)
+{
+  Link *link = data;
+
+  g_free (link->path);
+  g_free (link->before);
+  g_free (link->after);
+  g_free (link);
+}
+
+/* O que mudaria em cada nota se `old_path` passasse a se chamar `title`. */
+static GPtrArray *
+plan_relink (const char *old_path,
+             const char *new_path)
+{
+  const NvNotes *notes = nv_index_notes (nv_index_get ());
+  GPtrArray *plan = g_ptr_array_new_with_free_func (link_free);
+  g_autofree char *name = g_path_get_basename (new_path);
+  char *dot = strrchr (name, '.');
+
+  if (dot != NULL)
+    *dot = 0;
+
+  for (guint i = 0; i < notes->notes->len; i++)
+    {
+      const NvNote *note = g_ptr_array_index (notes->notes, i);
+      const char *path = g_str_equal (note->path, old_path) ? new_path : note->path;
+      g_autofree char *dir = g_path_get_dirname (note->path);
+      g_autofree char *before = NULL;
+      char *after;
+      Link *link;
+
+      /* o arquivo inteiro: o índice corta notas grandes */
+      if (!g_file_get_contents (path, &before, NULL, NULL) || !g_utf8_validate (before, -1, NULL) ||
+          !(after = nv_notes_relink (notes, before, dir, old_path, name)))
+        continue;
+
+      link = g_new0 (Link, 1);
+      link->path = g_strdup (path);
+      link->before = g_steal_pointer (&before);
+      link->after = after;
+      g_ptr_array_add (plan, link);
+    }
+
+  return plan;
+}
+
+/* Grava só se a nota ainda está como era e não há edição aberta por salvar. */
+static gboolean
+swap_contents (const char *path,
+               const char *from,
+               const char *to)
+{
+  EditorPage *page = open_page (path);
+  g_autofree char *now = NULL;
+
+  if (page != NULL &&
+      (nv_autosave_flush (editor_page_get_document (page)) ||
+       editor_document_get_busy (editor_page_get_document (page)) ||
+       editor_page_get_is_modified (page)))
+    return FALSE;
+
+  return g_file_get_contents (path, &now, NULL, NULL) && g_str_equal (now, from) &&
+         g_file_set_contents (path, to, -1, NULL);
+}
+
+static void
+apply_plan (Sidebar   *self,
+            GPtrArray *plan,
+            gboolean   undo)
+{
+  guint done = 0;
+  g_autofree char *message = NULL;
+  AdwToast *t;
+
+  for (guint i = 0; i < plan->len; i++)
+    {
+      const Link *link = g_ptr_array_index (plan, i);
+
+      done += swap_contents (link->path, undo ? link->after : link->before, undo ? link->before : link->after);
+    }
+
+  nv_index_refresh (nv_index_get ());
+
+  if (done < plan->len)
+    message = g_strdup_printf ("%u de %u notas: as outras mudaram nesse meio-tempo", done, plan->len);
+  else if (undo)
+    message = g_strdup ("Ligações como antes");
+  else
+    message = g_strdup_printf (done == 1 ? "Ligações atualizadas em %u nota" : "Ligações atualizadas em %u notas", done);
+
+  t = adw_toast_new (message);
+  if (!undo && done > 0)
+    {
+      adw_toast_set_button_label (t, "Desfazer");
+      adw_toast_set_timeout (t, 8);
+      g_object_set_data_full (G_OBJECT (t), "nv-plan", g_ptr_array_ref (plan), (GDestroyNotify)g_ptr_array_unref);
+      g_signal_connect (t, "button-clicked", G_CALLBACK (on_undo_links), self);
+    }
+  adw_toast_overlay_add_toast (self->toasts, t);
+}
+
+static void
+on_undo_links (AdwToast *t,
+               Sidebar  *self)
+{
+  apply_plan (self, g_object_get_data (G_OBJECT (t), "nv-plan"), TRUE);
+}
+
+static void
+on_relink_response (AdwAlertDialog *dialog,
+                    const char     *response,
+                    Sidebar        *self)
+{
+  if (g_str_equal (response, "ok"))
+    apply_plan (self, g_object_get_data (G_OBJECT (dialog), "nv-plan"), FALSE);
+}
+
+static void
+ask_relink (Sidebar   *self,
+            GPtrArray *plan)
+{
+  g_autofree char *body = g_strdup_printf (plan->len == 1 ? "%u nota aponta para o nome antigo."
+                                                          : "%u notas apontam para o nome antigo.",
+                                           plan->len);
+  AdwAlertDialog *dialog = ADW_ALERT_DIALOG (adw_alert_dialog_new ("Atualizar as ligações?", body));
+
+  adw_alert_dialog_add_responses (dialog, "cancel", "Deixar como está", "ok", "Atualizar", NULL);
+  adw_alert_dialog_set_default_response (dialog, "ok");
+  adw_alert_dialog_set_response_appearance (dialog, "ok", ADW_RESPONSE_SUGGESTED);
+  g_object_set_data_full (G_OBJECT (dialog), "nv-plan", g_ptr_array_ref (plan), (GDestroyNotify)g_ptr_array_unref);
+  g_signal_connect (dialog, "response", G_CALLBACK (on_relink_response), self);
+  adw_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (self->window));
+}
+
 static void
 on_name_response (AdwAlertDialog *dialog,
                   const char     *response,
@@ -152,6 +300,7 @@ on_name_response (AdwAlertDialog *dialog,
   const char *title = gtk_editable_get_text (entry);
   g_autoptr(GError) error = NULL;
   g_autofree char *result = NULL;
+  g_autoptr(GPtrArray) plan = NULL;
   gboolean was_open = FALSE;
 
   if (!g_str_equal (response, "ok") || title[0] == 0)
@@ -165,9 +314,15 @@ on_name_response (AdwAlertDialog *dialog,
   if (error != NULL)
     toast (self, error->message);
 
+  /* antes de reler o índice: é ele que sabe para onde cada [[ ]] apontava */
+  if (path != NULL && result != NULL)
+    plan = plan_relink (path, result);
+
   nv_index_refresh (nv_index_get ());
   if (was_open)
     nv_window_open_note (self->window, result ? result : path, NULL);
+  if (plan != NULL && plan->len > 0)
+    ask_relink (self, plan);
 }
 
 static void

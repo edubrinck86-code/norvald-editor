@@ -63,6 +63,14 @@ char       *nv_notes_move       (const char *path,
 gboolean    nv_notes_trash      (const char *path,
                                  GError    **error);
 
+/* O texto de uma nota da pasta `dir` com os [[ ]] que apontam para `old_path`
+ * passando a dizer `new_name`; NULL se nenhum aponta. O resto fica byte a byte. */
+char       *nv_notes_relink     (const NvNotes *notes,
+                                 const char    *content,
+                                 const char    *dir,
+                                 const char    *old_path,
+                                 const char    *new_name);
+
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (NvNotes, nv_notes_free)
 
 G_END_DECLS

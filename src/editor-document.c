@@ -29,6 +29,7 @@
 
 #include <libspelling.h>
 
+#include "nv-fidelity.h"
 #include "editor-application-private.h"
 #include "editor-buffer-monitor-private.h"
 #include "editor-document-private.h"
@@ -87,6 +88,7 @@ typedef struct
   gchar *position;
   guint  line;
   guint  line_offset;
+  GBytes *mixed; /* Norvald 22/12/2026: quebras misturadas, como estão no buffer */
 } Save;
 
 typedef struct
@@ -288,6 +290,7 @@ save_free (Save *save)
 {
   g_clear_object (&save->file);
   g_clear_pointer (&save->position, g_free);
+  g_clear_pointer (&save->mixed, g_bytes_unref);
   g_slice_free (Save, save);
 }
 
@@ -1312,6 +1315,18 @@ editor_document_save_cb (GObject      *object,
       return;
     }
 
+  /* Norvald 22/12/2026: o gravador iguala todas as quebras; arquivo que veio
+   * misturado é regravado como está. */
+  if (save->mixed != NULL)
+    {
+      g_autoptr(GError) mixed_error = NULL;
+
+      if (!g_file_replace_contents (editor_document_get_file (self),
+                                    g_bytes_get_data (save->mixed, NULL), g_bytes_get_size (save->mixed),
+                                    NULL, FALSE, G_FILE_CREATE_NONE, NULL, NULL, &mixed_error))
+        g_warning ("Quebras de linha misturadas não preservadas: %s", mixed_error->message);
+    }
+
   /* Make sure we don't autosave, we just saved the file */
   self->needs_autosave = FALSE;
 
@@ -1415,6 +1430,11 @@ _editor_document_save_async (EditorDocument      *self,
       gtk_source_file_set_location (self->file, file);
       g_object_notify_by_pspec (G_OBJECT (self), properties [PROP_FILE]);
     }
+
+  /* só em UTF-8 e sem troca de formato pedida pela pessoa */
+  if (!self->format_changed &&
+      (self->encoding == NULL || self->encoding == gtk_source_encoding_get_utf8 ()))
+    save->mixed = nv_fidelity_mixed_bytes (GTK_SOURCE_BUFFER (self));
 
   saver = gtk_source_file_saver_new_with_target (GTK_SOURCE_BUFFER (self),
                                                  self->file,
@@ -1716,6 +1736,7 @@ editor_document_load_cb (GObject      *object,
       _editor_document_set_newline_type (self, gtk_source_file_loader_get_newline_type (loader));
       /* o que acabou de ser lido do arquivo não é troca feita pela pessoa */
       self->format_changed = FALSE;
+      nv_fidelity_loaded (GTK_SOURCE_BUFFER (self), file);
 
       /* We want to keep the same encoding when saving that was
        * auto-detected from loading the file.

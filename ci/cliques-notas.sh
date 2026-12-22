@@ -78,7 +78,19 @@ digita 'Ideia renomeada'
 tecla Return
 sleep 2
 confere "renomear" test -f "$N/Ideia renomeada.md" -a ! -e "$N/Nova ideia.md"
+foto 27-renomear-ligacoes
+cp "$N/Rascunho.md" "$T/antes-das-ligacoes"
+tecla Return
+sleep 2
+confere "renomear atualiza o [[ ]]" grep -q '\[\[Ideia renomeada\]\]' "$N/Rascunho.md"
 foto 27-renomeada
+# o "Desfazer" do aviso, embaixo
+clique 502 747
+sleep 2
+confere "desfazer devolve as ligações byte a byte" cmp -s "$T/antes-das-ligacoes" "$N/Rascunho.md"
+# a nota do teste volta a ser a primeira da lista
+echo >> "$N/Ideia renomeada.md"
+sleep 2
 
 menu
 clique 494 297
@@ -117,7 +129,7 @@ clique 68 268
 clique 705 127
 foto 35-esvaziar-confirma
 confere "pedir confirmação não apaga nada" test -n "$(ls -A "$T/data/Trash/files")"
-clique 695 450
+clique 629 411
 sleep 2
 foto 36-esvaziada
 confere "esvaziar apaga de vez" test -z "$(ls -A "$T/data/Trash/files")"

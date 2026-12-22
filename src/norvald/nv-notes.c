@@ -528,3 +528,80 @@ nv_notes_set_pinned (const char *path,
 
   return TRUE;
 }
+
+char *
+nv_notes_relink (const NvNotes *notes,
+                 const char    *content,
+                 const char    *dir,
+                 const char    *old_path,
+                 const char    *new_name)
+{
+  GString *out;
+  nv_md_doc *doc;
+  const char *done = content;
+
+  /* nome com estes sinais quebraria a ligação */
+  if (strpbrk (new_name, "[]|#") != NULL || strstr (content, "[[") == NULL)
+    return NULL;
+
+  out = g_string_new (NULL);
+  doc = nv_md_parse (content, strlen (content));
+
+  for (const char *open = content; (open = strstr (open, "[[")); open += 2)
+    {
+      const char *inner = open + 2;
+      const char *close = strstr (inner, "]]");
+      const char *end, *name;
+      g_autofree char *target = NULL;
+      const NvNote *to;
+      gboolean real = FALSE;
+
+      if (close == NULL)
+        break;
+
+      /* só ligação de verdade: o que está em código fica */
+      for (size_t i = 0; i < nv_md_n_links (doc) && !real; i++)
+        {
+          nv_md_run run;
+
+          nv_md_get_link (doc, i, &run);
+          real = run.kind == NV_MD_WIKILINK &&
+                 run.start < (size_t)(close + 2 - content) && run.end > (size_t)(open - content);
+        }
+      if (!real)
+        continue;
+
+      end = inner + strcspn (inner, "|#]\n");
+      while (end > inner && (end[-1] == '\\' || end[-1] == ' '))
+        end--;
+      while (inner < end && *inner == ' ')
+        inner++;
+      if (end == inner)
+        continue;
+
+      target = g_strndup (inner, end - inner);
+      to = nv_notes_resolve (notes, target, dir);
+      if (to == NULL || !g_str_equal (to->path, old_path))
+        continue;
+
+      /* "caderno/nota.md": troca só o nome */
+      name = g_strrstr_len (inner, end - inner, "/");
+      name = name ? name + 1 : inner;
+      if (nv_is_markdown_name (target))
+        end = g_strrstr_len (name, end - name, ".");
+
+      g_string_append_len (out, done, name - done);
+      g_string_append (out, new_name);
+      done = end;
+    }
+
+  nv_md_free (doc);
+  if (done == content)
+    {
+      g_string_free (out, TRUE);
+      return NULL;
+    }
+  g_string_append (out, done);
+
+  return g_string_free (out, FALSE);
+}

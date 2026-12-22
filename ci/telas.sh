@@ -125,6 +125,8 @@ editar crlf.md 'x# um\r\n\r\ndois\r\n'
 editar semfim.txt 'xum\ndois'
 # no início absoluto o cursor fica antes do BOM (comportamento do original): digita no fim
 editar bom.txt '\357\273\277um\ndoisx\n' End
+# cada linha fica com a quebra que tinha
+editar misto.txt 'xum\r\ndois\nmisto\r\n'
 
 # Rascunho não se perde: digitar, fechar sem salvar, reabrir
 abrir "$T/soltos/mercado.txt"

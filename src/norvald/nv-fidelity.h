@@ -13,4 +13,12 @@ gboolean nv_fidelity_implicit_newline (GtkSourceBuffer *buffer,
                                        GFile           *file,
                                        gboolean         wanted);
 
+/* Há mais de um tipo de quebra de linha (CRLF, LF, CR). */
+gboolean nv_newlines_mixed            (const char *text);
+/* Chamar logo depois de carregar: lembra se o arquivo veio com quebras misturadas. */
+void     nv_fidelity_loaded           (GtkSourceBuffer *buffer,
+                                       GFile           *file);
+/* O que gravar para cada quebra ficar como está, ou NULL se o arquivo não veio misturado. */
+GBytes  *nv_fidelity_mixed_bytes      (GtkSourceBuffer *buffer);
+
 G_END_DECLS

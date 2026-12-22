@@ -22,3 +22,4 @@ list.nv-lista > row:selected { background-color: alpha(@accent_bg_color, 0.22); 
 .nv-atalhos { border-bottom: 1px solid @nv_linha; padding: 2px 8px; }
 .nv-atalhos button { min-height: 26px; min-width: 30px; padding: 0 6px; font-weight: normal; }
 .nv-grupo { font-size: 11px; font-weight: 600; color: @nv_tinta2; padding: 8px 10px 2px; }
+.nv-completar, .nv-completar list { background-color: @popover_bg_color; border-radius: 10px; }

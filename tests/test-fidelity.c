@@ -107,12 +107,23 @@ test_task (void)
   round_trip (before, strlen (before), 8, after, strlen (after));
 }
 
+static void
+test_mixed (void)
+{
+  g_assert_true (nv_newlines_mixed ("a\r\nb\nc"));
+  g_assert_true (nv_newlines_mixed ("a\rb\nc"));
+  g_assert_false (nv_newlines_mixed ("a\r\nb\r\n"));
+  g_assert_false (nv_newlines_mixed ("a\nb\n"));
+  g_assert_false (nv_newlines_mixed (""));
+}
+
 int
 main (int argc, char *argv[])
 {
   g_test_init (&argc, &argv, NULL);
   gtk_source_init ();
   g_test_add_func ("/lf", test_lf);
+  g_test_add_func ("/quebras-misturadas", test_mixed);
   g_test_add_func ("/crlf", test_crlf);
   g_test_add_func ("/sem-quebra-no-fim", test_no_newline);
   g_test_add_func ("/crlf-sem-quebra", test_crlf_no_nl);
