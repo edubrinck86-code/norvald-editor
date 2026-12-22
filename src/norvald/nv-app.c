@@ -83,7 +83,11 @@ void
 nv_app_window_added (GtkWindow *window)
 {
   if (EDITOR_IS_WINDOW (window))
-    g_signal_connect_after (window, "realize", G_CALLBACK (on_realize), NULL);
+    {
+      /* o GTK grava o identificador dele ao criar e ao mostrar: o nosso vem depois */
+      g_signal_connect_after (window, "realize", G_CALLBACK (on_realize), NULL);
+      g_signal_connect_after (window, "map", G_CALLBACK (on_realize), NULL);
+    }
 }
 
 static EditorWindow *

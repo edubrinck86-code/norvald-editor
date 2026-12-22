@@ -117,10 +117,10 @@ for f in crlf.md semfim.txt bom.txt misto.txt; do
 done
 
 # Editar e salvar mantém CRLF, falta de quebra no fim e BOM
-editar() { # arquivo, esperado
+editar() { # arquivo, esperado, onde digitar
   abrir "$T/soltos/$1"
   case $1 in *.md) ctrl e ;; esac
-  ctrl Home
+  ctrl ${3:-Home}
   tecla "x"
   ctrl s
   sleep 1
@@ -131,7 +131,8 @@ editar() { # arquivo, esperado
 }
 editar crlf.md 'x# um\r\n\r\ndois\r\n'
 editar semfim.txt 'xum\ndois'
-editar bom.txt '\357\273\277xum\ndois\n'
+# no início absoluto o cursor fica antes do BOM (comportamento do original): digita no fim
+editar bom.txt '\357\273\277um\ndoisx\n' End
 
 # Rascunho não se perde: digitar, fechar sem salvar, reabrir
 abrir "$T/soltos/mercado.txt"

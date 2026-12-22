@@ -1694,7 +1694,6 @@ editor_document_load_cb (GObject      *object,
   g_assert (G_IS_TASK (task));
 
   self = g_task_get_source_object (task);
-  self->format_changed = FALSE;
   self->needs_autosave = FALSE;
 
   if (!gtk_source_file_loader_load_finish (loader, result, &error))
@@ -1715,6 +1714,8 @@ editor_document_load_cb (GObject      *object,
       g_assert (!file || G_IS_FILE (file));
 
       _editor_document_set_newline_type (self, gtk_source_file_loader_get_newline_type (loader));
+      /* o que acabou de ser lido do arquivo não é troca feita pela pessoa */
+      self->format_changed = FALSE;
 
       /* We want to keep the same encoding when saving that was
        * auto-detected from loading the file.
