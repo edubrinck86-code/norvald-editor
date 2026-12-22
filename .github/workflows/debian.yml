@@ -37,9 +37,18 @@ jobs:
           apt-get install -qy --no-install-recommends git ca-certificates gcc g++ meson ninja-build pkg-config gettext \
             libglib2.0-dev libglib2.0-bin libgtk-4-dev libadwaita-1-dev libgtksourceview-5-dev libspelling-1-dev \
             libeditorconfig-dev libmd4c-dev desktop-file-utils gtk-update-icon-cache adwaita-icon-theme \
-            fonts-ibm-plex fonts-librecaslon locales dbus sway swaybg grim wtype procps xvfb xauth
+            curl fontconfig fonts-dejavu-core locales dbus sway swaybg grim wtype procps xvfb xauth
           echo 'pt_BR.UTF-8 UTF-8' >> /etc/locale.gen
           locale-gen
+      - name: Fontes (Google Fonts, licença OFL)
+        run: |
+          mkdir -p /usr/share/fonts/norvald && cd /usr/share/fonts/norvald
+          F=https://raw.githubusercontent.com/google/fonts/main/ofl
+          curl -fsSLo PlexSans.ttf "$F/ibmplexsans/IBMPlexSans%5Bwdth%2Cwght%5D.ttf"
+          curl -fsSLo PlexSans-Italic.ttf "$F/ibmplexsans/IBMPlexSans-Italic%5Bwdth%2Cwght%5D.ttf"
+          curl -fsSLo PlexMono.ttf "$F/ibmplexmono/IBMPlexMono-Regular.ttf"
+          curl -fsSLo Caslon.ttf "$F/librecaslontext/LibreCaslonText%5Bwght%5D.ttf"
+          fc-cache -f
       - uses: actions/checkout@v6
       - name: Compilar
         run: |
