@@ -161,8 +161,6 @@ outline_action (GSimpleAction *action,
                 GVariant      *param,
                 gpointer       data)
 {
-  NvWindow *self = data;
-
   g_settings_set_boolean (nv_settings (), "show-outline",
                           !g_settings_get_boolean (nv_settings (), "show-outline"));
 }
