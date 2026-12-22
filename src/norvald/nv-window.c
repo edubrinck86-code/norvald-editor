@@ -528,8 +528,7 @@ nv_window_attach (EditorWindow *window,
   g_object_set_data_full (G_OBJECT (window), "nv-window", self, nv_window_free);
   g_action_map_add_action_entries (G_ACTION_MAP (window), actions, G_N_ELEMENTS (actions), self);
 
-  /* barra única, botões de janela à esquerda */
-  adw_header_bar_set_decoration_layout (header, "close,minimize,maximize:");
+  /* barra única; os botões da janela seguem o sistema (button-layout), um lugar só para mudar em todo app */
   gtk_widget_set_visible (tab_bar, FALSE);
   self->title_stack = gtk_stack_new ();
   gtk_widget_set_hexpand (self->title_stack, TRUE);
