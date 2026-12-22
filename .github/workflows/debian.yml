@@ -36,7 +36,7 @@ jobs:
           apt-get update -q
           apt-get install -qy --no-install-recommends git ca-certificates gcc g++ meson ninja-build pkg-config gettext \
             libglib2.0-dev libglib2.0-bin libgtk-4-dev libadwaita-1-dev libgtksourceview-5-dev libspelling-1-dev \
-            libeditorconfig-dev libmd4c-dev desktop-file-utils gtk-update-icon-cache adwaita-icon-theme librsvg2-common fonts-noto-color-emoji \
+            libeditorconfig-dev libmd4c-dev desktop-file-utils python3 gtk-update-icon-cache adwaita-icon-theme librsvg2-common fonts-noto-color-emoji \
             curl fontconfig fonts-dejavu-core locales dbus sway swaybg grim wtype procps xvfb xauth xdotool imagemagick
           echo 'pt_BR.UTF-8 UTF-8' >> /etc/locale.gen
           locale-gen

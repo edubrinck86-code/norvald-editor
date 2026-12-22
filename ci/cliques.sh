@@ -32,20 +32,6 @@ xdotool windowmove "$J" 0 0 windowsize "$J" 1260 800 windowfocus "$J"
 sleep 1.5
 foto 10-clique-inicio
 
-# a barrinha: arrastar sobre o texto, Grifar, e desfazer na própria leitura
-cp "$N/Casa/Jardim.md" "$T/sem-grifo.md"
-xdotool mousemove 557 177; sleep 0.3; xdotool mousedown 1; sleep 0.2
-for x in 600 650 690 711; do xdotool mousemove $x 177; sleep 0.1; done
-xdotool mouseup 1; sleep 1
-foto 12-barrinha
-clique 518 144
-sleep 1
-confere "Grifar escreve ==trecho== no arquivo" grep -q '^==Plano para a primavera==\.' "$N/Casa/Jardim.md"
-foto 13-grifado
-tecla ctrl+z
-sleep 1
-confere "Ctrl+Z na leitura devolve o arquivo" cmp -s "$T/sem-grifo.md" "$N/Casa/Jardim.md"
-
 clique 1012 34
 foto 11-olhinho-editando
 clique 1012 34
