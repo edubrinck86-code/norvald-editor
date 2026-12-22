@@ -7,7 +7,8 @@
 G_BEGIN_DECLS
 
 void nv_live_apply (GtkTextBuffer *buffer,
-                    const GdkRGBA *dim);
+                    const GdkRGBA *dim,
+                    const GdkRGBA *grifo);
 void nv_live_clear (GtkTextBuffer *buffer);
 
 G_END_DECLS

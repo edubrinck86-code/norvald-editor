@@ -3,6 +3,8 @@
 
 #include <string.h>
 
+#include "nv-grifo-texto.h"
+#include "nv-position.h"
 #include "nv-toolbar.h"
 
 typedef struct
@@ -40,6 +42,15 @@ apply (GtkTextView    *view,
 
   if (!gtk_text_view_get_editable (view))
     return;
+
+  /* com seleção, o grifo tem regra própria: um por parágrafo, e de novo tira */
+  if (s->before != NULL && g_str_equal (s->before, "==") &&
+      gtk_text_buffer_get_selection_bounds (buffer, &begin, &end))
+    {
+      nv_grifo_no_texto (buffer, nv_buffer_byte_at_iter (&begin), nv_buffer_byte_at_iter (&end), NULL);
+      gtk_widget_grab_focus (GTK_WIDGET (view));
+      return;
+    }
 
   gtk_text_buffer_begin_user_action (buffer);
   gtk_text_buffer_get_selection_bounds (buffer, &begin, &end);

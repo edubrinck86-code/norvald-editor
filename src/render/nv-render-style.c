@@ -79,6 +79,11 @@ nv_render_style_ensure (void)
                           ".nv-leitura .nv-imagem-vazia { border: 1px dashed @nv_linha_forte; border-radius: %dpx; padding: 26px 12px; }\n",
                           NV_MD_MARCA_TAREFA, NV_MD_MARCA_TAREFA, NV_MD_CANTO);
 
+  g_string_append (css,
+                   "popover.nv-barrinha > contents { padding: 4px; }\n"
+                   "popover.nv-barrinha button { min-height: 26px; padding: 0 10px; border-radius: 9px; font-weight: 400; }\n"
+                   "popover.nv-barrinha label { padding: 0 4px; }\n");
+
   provider = gtk_css_provider_new ();
   gtk_css_provider_load_from_string (provider, css->str);
   gtk_style_context_add_provider_for_display (gdk_display_get_default (),

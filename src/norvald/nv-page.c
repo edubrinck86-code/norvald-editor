@@ -10,8 +10,11 @@
 #include "editor-page-private.h"
 
 #include "nv-autosave.h"
+#include "nv-barrinha.h"
 #include "nv-complete.h"
 #include "nv-fidelity.h"
+#include "nv-grifo.h"
+#include "nv-grifo-texto.h"
 #include "nv-live.h"
 #include "nv-logic.h"
 #include "nv-open.h"
@@ -28,6 +31,10 @@ typedef struct
   GtkStack     *stack;
   NvRenderView *render;
   GtkWidget    *toolbar;
+  NvBarrinha   *barrinha;
+  char         *sel_texto;      /* o que está selecionado, e onde ele está no arquivo */
+  guint         sel_ini, sel_fim;
+  guint         sel_source;
   char         *heading;        /* [[nota#título]] esperando o texto chegar */
   guint         rerender_source;
   guint         live_source;
@@ -50,6 +57,8 @@ nv_page_free (gpointer data)
 
   g_clear_handle_id (&self->rerender_source, g_source_remove);
   g_clear_handle_id (&self->live_source, g_source_remove);
+  g_clear_handle_id (&self->sel_source, g_source_remove);
+  g_free (self->sel_texto);
   g_free (self->heading);
   g_free (self);
 }
@@ -132,7 +141,7 @@ live_cb (gpointer data)
 {
   NvPage *self = data;
   GtkTextBuffer *buffer = GTK_TEXT_BUFFER (self->page->document);
-  GdkRGBA color;
+  GdkRGBA color, grifo;
 
   self->live_source = 0;
 
@@ -141,7 +150,10 @@ live_cb (gpointer data)
 
   gtk_widget_get_color (GTK_WIDGET (self->page->view), &color);
   color.alpha = .38;
-  nv_live_apply (buffer, &color);
+  if (!gtk_style_context_lookup_color (gtk_widget_get_style_context (GTK_WIDGET (self->page->view)), "warning_color", &grifo))
+    gdk_rgba_parse (&grifo, "#d9a03a");
+  grifo.alpha = .35;
+  nv_live_apply (buffer, &color, &grifo);
 
   return G_SOURCE_REMOVE;
 }
@@ -173,6 +185,9 @@ on_cursor_moved (NvPage *self)
 {
   GtkTextBuffer *buffer = GTK_TEXT_BUFFER (self->page->document);
   GtkTextIter iter;
+
+  if (!self->reading && !gtk_text_buffer_get_has_selection (buffer))
+    nv_barrinha_esconder (self->barrinha);
 
   gtk_text_buffer_get_iter_at_mark (buffer, &iter, gtk_text_buffer_get_insert (buffer));
   if (gtk_text_iter_get_line (&iter) != self->cursor_line)
@@ -238,6 +253,7 @@ nv_page_set_reading (EditorPage *page,
     return;
 
   view = GTK_TEXT_VIEW (page->view);
+  nv_barrinha_esconder (self->barrinha);
 
   if (reading)
     {
@@ -373,6 +389,18 @@ on_open_link (NvPage     *self,
     }
 }
 
+/* Mudança feita na leitura, sem outras pendentes: já vai para o arquivo. */
+static void
+guardar (NvPage   *self,
+         gboolean  was_modified)
+{
+  if (!was_modified && editor_document_get_file (self->page->document) != NULL)
+    {
+      if (!nv_autosave_flush (self->page->document))
+        _editor_page_save (self->page);
+    }
+}
+
 /* Marcar na leitura troca um caractere só. */
 static void
 on_toggle_task (NvPage *self,
@@ -398,12 +426,205 @@ on_toggle_task (NvPage *self,
   gtk_text_buffer_insert (buffer, &begin, c == ' ' ? "x" : " ", 1);
   gtk_text_buffer_end_user_action (buffer);
 
-  /* sem outras mudanças pendentes, o clique já vai para o arquivo */
-  if (!was_modified && editor_document_get_file (self->page->document) != NULL)
+  guardar (self, was_modified);
+}
+
+/* ---- a barrinha sobre o texto selecionado ---- */
+static void
+mostrar_barrinha (NvPage             *self,
+                  GtkWidget          *de,
+                  const GdkRectangle *onde)
+{
+  g_autofree char *text = nv_page_get_text (self->page);
+  graphene_point_t in = GRAPHENE_POINT_INIT (onde->x, onde->y), out;
+  GdkRectangle aqui = *onde;
+
+  if (!gtk_widget_compute_point (de, GTK_WIDGET (self->stack), &in, &out))
+    return;
+
+  aqui.x = out.x;
+  aqui.y = MAX (0, out.y);
+  nv_barrinha_mostrar (self->barrinha, &aqui, nv_grifo_tem (text, self->sel_ini, self->sel_fim));
+}
+
+static void
+on_selected (NvPage             *self,
+             guint               ini,
+             guint               fim,
+             const char         *texto,
+             const GdkRectangle *onde)
+{
+  if (ini == fim)
     {
-      if (!nv_autosave_flush (self->page->document))
-        _editor_page_save (self->page);
+      nv_barrinha_esconder (self->barrinha);
+      return;
     }
+
+  self->sel_ini = ini;
+  self->sel_fim = fim;
+  g_free (self->sel_texto);
+  self->sel_texto = g_strdup (texto);
+  mostrar_barrinha (self, GTK_WIDGET (self->render), onde);
+}
+
+static gboolean
+selecao_na_edicao_cb (gpointer data)
+{
+  NvPage *self = data;
+  GtkTextView *view = GTK_TEXT_VIEW (self->page->view);
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER (self->page->document);
+  GtkTextIter a, b;
+  GdkRectangle p, u, onde;
+
+  self->sel_source = 0;
+  if (!self->markdown || self->reading || !gtk_text_buffer_get_selection_bounds (buffer, &a, &b))
+    return G_SOURCE_REMOVE;
+
+  self->sel_ini = nv_buffer_byte_at_iter (&a);
+  self->sel_fim = nv_buffer_byte_at_iter (&b);
+  g_free (self->sel_texto);
+  self->sel_texto = gtk_text_buffer_get_text (buffer, &a, &b, FALSE);
+
+  gtk_text_view_get_iter_location (view, &a, &p);
+  gtk_text_view_get_iter_location (view, &b, &u);
+  onde = p;
+  onde.width = u.y == p.y ? MAX (1, u.x - p.x) : 1;
+  gtk_text_view_buffer_to_window_coords (view, GTK_TEXT_WINDOW_WIDGET, p.x, p.y, &onde.x, &onde.y);
+  mostrar_barrinha (self, GTK_WIDGET (view), &onde);
+
+  return G_SOURCE_REMOVE;
+}
+
+/* Na edição a barrinha só sobe com o mouse: selecionar pelo teclado é parte de escrever. */
+static gboolean
+on_view_event (NvPage   *self,
+               GdkEvent *event)
+{
+  GdkEventType type = gdk_event_get_event_type (event);
+
+  if (type == GDK_BUTTON_PRESS || type == GDK_KEY_PRESS || type == GDK_SCROLL)
+    nv_barrinha_esconder (self->barrinha);
+  else if (type == GDK_BUTTON_RELEASE && gdk_button_event_get_button (event) == GDK_BUTTON_PRIMARY &&
+           self->sel_source == 0)
+    self->sel_source = g_idle_add (selecao_na_edicao_cb, self);
+
+  return GDK_EVENT_PROPAGATE;
+}
+
+static void
+escrever_grifo (NvPage     *self,
+                const char *nota)
+{
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER (self->page->document);
+  gboolean was_modified = gtk_text_buffer_get_modified (buffer);
+
+  if (gtk_source_buffer_get_loading (GTK_SOURCE_BUFFER (self->page->document)))
+    return;
+
+  if (!gtk_text_view_get_editable (GTK_TEXT_VIEW (self->page->view)))
+    {
+      nv_barrinha_recado (self->barrinha, "Este arquivo é só de leitura");
+      return;
+    }
+  if (!nv_grifo_no_texto (buffer, self->sel_ini, self->sel_fim, nota))
+    {
+      nv_barrinha_recado (self->barrinha, "Neste trecho não dá para grifar");
+      return;
+    }
+
+  nv_barrinha_esconder (self->barrinha);
+  if (self->reading)
+    guardar (self, was_modified);
+  else
+    gtk_widget_grab_focus (GTK_WIDGET (self->page->view));
+}
+
+static void
+on_grifar (NvPage *self)
+{
+  escrever_grifo (self, NULL);
+}
+
+static void
+on_anotar (NvPage     *self,
+           const char *nota)
+{
+  escrever_grifo (self, nota);
+}
+
+/* A citação sai pronta para colar noutra nota, com a ligação de volta. */
+static void
+on_copiar (NvPage   *self,
+           gboolean  com_a_fonte)
+{
+  GFile *file = editor_document_get_file (self->page->document);
+  g_autofree char *trecho = g_strdup (self->sel_texto);
+  g_autofree char *saida = NULL;
+
+  if (trecho == NULL) /* clique num grifo, sem seleção */
+    {
+      g_autofree char *text = nv_page_get_text (self->page);
+
+      trecho = g_strndup (text + self->sel_ini, self->sel_fim - self->sel_ini);
+    }
+
+  if (com_a_fonte && file != NULL)
+    {
+      g_auto(GStrv) linhas = g_strsplit (g_strstrip (trecho), "\n", -1);
+      g_autofree char *corpo = g_strjoinv ("\n> ", linhas);
+      g_autofree char *nome = g_file_get_basename (file);
+
+      if (nv_settings_is_note (file))
+        {
+          char *ponto = strrchr (nome, '.');
+
+          if (ponto != NULL)
+            *ponto = 0;
+          saida = g_strdup_printf ("> %s\n> — [[%s]]\n", corpo, nome);
+        }
+      else
+        {
+          saida = g_strdup_printf ("> %s\n> — %s\n", corpo, nome);
+        }
+    }
+  else
+    {
+      saida = g_steal_pointer (&trecho);
+    }
+
+  gdk_clipboard_set_text (gtk_widget_get_clipboard (GTK_WIDGET (self->page)), saida);
+  nv_barrinha_recado (self->barrinha, com_a_fonte ? "Citação copiada" : "Copiado");
+}
+
+/* Desfazer também na leitura: o grifo errado sai de onde foi feito. */
+static gboolean
+on_render_key (NvPage          *self,
+               guint            key,
+               guint            code,
+               GdkModifierType  state)
+{
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER (self->page->document);
+  gboolean was_modified = gtk_text_buffer_get_modified (buffer);
+  gboolean refazer = (state & GDK_SHIFT_MASK) != 0;
+
+  if (key == GDK_KEY_Escape && gtk_widget_get_visible (GTK_WIDGET (self->barrinha)))
+    {
+      nv_barrinha_esconder (self->barrinha);
+      return TRUE;
+    }
+  if (!(state & GDK_CONTROL_MASK) || gdk_keyval_to_lower (key) != GDK_KEY_z)
+    return FALSE;
+  if (refazer ? !gtk_text_buffer_get_can_redo (buffer) : !gtk_text_buffer_get_can_undo (buffer))
+    return TRUE;
+
+  nv_barrinha_esconder (self->barrinha);
+  if (refazer)
+    gtk_text_buffer_redo (buffer);
+  else
+    gtk_text_buffer_undo (buffer);
+  guardar (self, was_modified);
+
+  return TRUE;
 }
 
 static void
@@ -428,6 +649,7 @@ on_edit_at (NvPage     *self,
 static void
 on_moved (NvPage *self)
 {
+  nv_barrinha_esconder (self->barrinha);
   nv_window_page_moved (self->page);
 }
 
@@ -603,6 +825,7 @@ nv_page_attach (EditorPage *page)
   GtkWidget *overlay = GTK_WIDGET (page->overlay);
   GtkWidget *edit = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   GtkGesture *click = gtk_gesture_click_new ();
+  GtkEventController *control;
 
   self->page = page;
   self->cursor_line = -1;
@@ -611,6 +834,7 @@ nv_page_attach (EditorPage *page)
   self->stack = GTK_STACK (gtk_stack_new ());
   self->render = nv_render_view_new ();
   self->toolbar = nv_toolbar_new (GTK_TEXT_VIEW (page->view));
+  self->barrinha = nv_barrinha_new (GTK_WIDGET (self->stack));
 
   g_object_ref (overlay);
   adw_toolbar_view_set_content (page->toolbar_view, NULL);
@@ -628,6 +852,21 @@ nv_page_attach (EditorPage *page)
   g_signal_connect_swapped (self->render, "toggle-task", G_CALLBACK (on_toggle_task), self);
   g_signal_connect_swapped (self->render, "edit-at", G_CALLBACK (on_edit_at), self);
   g_signal_connect_swapped (self->render, "moved", G_CALLBACK (on_moved), self);
+
+  g_signal_connect_swapped (self->render, "selected", G_CALLBACK (on_selected), self);
+  g_signal_connect_swapped (self->barrinha, "grifar", G_CALLBACK (on_grifar), self);
+  g_signal_connect_swapped (self->barrinha, "anotar", G_CALLBACK (on_anotar), self);
+  g_signal_connect_swapped (self->barrinha, "copiar", G_CALLBACK (on_copiar), self);
+
+  control = gtk_event_controller_key_new ();
+  gtk_event_controller_set_propagation_phase (control, GTK_PHASE_CAPTURE);
+  g_signal_connect_swapped (control, "key-pressed", G_CALLBACK (on_render_key), self);
+  gtk_widget_add_controller (GTK_WIDGET (self->render), control);
+
+  control = gtk_event_controller_legacy_new ();
+  gtk_event_controller_set_propagation_phase (control, GTK_PHASE_CAPTURE);
+  g_signal_connect_swapped (control, "event", G_CALLBACK (on_view_event), self);
+  gtk_widget_add_controller (GTK_WIDGET (page->view), control);
 
   gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (click), GTK_PHASE_CAPTURE);
   g_signal_connect (click, "pressed", G_CALLBACK (on_view_pressed), self);

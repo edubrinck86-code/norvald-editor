@@ -12,7 +12,7 @@
 
 static const char *tag_names[] = {
   "nv-h1", "nv-h2", "nv-h3", "nv-h4", "nv-h5", "nv-h6",
-  "nv-bold", "nv-italic", "nv-code", "nv-quote", "nv-done", "nv-dim",
+  "nv-bold", "nv-italic", "nv-code", "nv-quote", "nv-done", "nv-grifo", "nv-dim",
 };
 
 static GtkTextTag *
@@ -90,6 +90,7 @@ inline_marks (GtkTextBuffer *buffer,
     { "`", "`", "nv-code" },
     { "**", "**", "nv-bold" },
     { "*", "*", "nv-italic" },
+    { "==", "==", "nv-grifo" },
     { "[[", "]]", NULL },
   };
 
@@ -104,7 +105,7 @@ inline_marks (GtkTextBuffer *buffer,
 
           if (strncmp (p, marks[i].open, open) != 0 || p[open] == ' ' || p[open] == 0)
             continue;
-          if (!(close = strstr (p + open + 1, marks[i].close)))
+          if (!(close = strstr (p + open + 1, marks[i].close)) || close + strlen (marks[i].close) > end)
             continue;
 
           if (marks[i].tag != NULL)
@@ -114,6 +115,10 @@ inline_marks (GtkTextBuffer *buffer,
               apply_range (buffer, line, text, p, p + open, "nv-dim");
               apply_range (buffer, line, text, close, close + strlen (marks[i].close), "nv-dim");
             }
+
+          /* o grifo pode ter negrito ou ligação dentro */
+          if (marks[i].open[0] == '=')
+            inline_marks (buffer, line, text, p + open, close, dim);
 
           p = close + strlen (marks[i].close);
           matched = TRUE;
@@ -127,7 +132,8 @@ inline_marks (GtkTextBuffer *buffer,
 
 void
 nv_live_apply (GtkTextBuffer *buffer,
-               const GdkRGBA *dim)
+               const GdkRGBA *dim,
+               const GdkRGBA *grifo)
 {
   g_autofree char *all = NULL;
   g_auto(GStrv) lines = NULL;
@@ -141,6 +147,7 @@ nv_live_apply (GtkTextBuffer *buffer,
     return;
 
   g_object_set (ensure_tag (buffer, "nv-dim"), "foreground-rgba", dim, NULL);
+  g_object_set (ensure_tag (buffer, "nv-grifo"), "background-rgba", grifo, NULL);
 
   gtk_text_buffer_get_iter_at_mark (buffer, &cursor, gtk_text_buffer_get_insert (buffer));
   cursor_line = gtk_text_iter_get_line (&cursor);
