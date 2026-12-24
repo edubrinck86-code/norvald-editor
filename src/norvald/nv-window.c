@@ -8,6 +8,7 @@
 #include "editor-page-private.h"
 #include "editor-session.h"
 
+#include "nv-app.h"
 #include "nv-autosave.h"
 #include "nv-backlinks.h"
 #include "nv-index.h"
@@ -189,6 +190,7 @@ nv_window_set_notes_mode (EditorWindow *window,
       gtk_window_get_default_size (GTK_WINDOW (window), &width, &height);
       gtk_window_set_default_size (GTK_WINDOW (window), MAX (width, 1180), MAX (height, 760));
     }
+  nv_app_identify (window);
   queue_update (self);
 }
 

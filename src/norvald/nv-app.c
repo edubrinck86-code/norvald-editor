@@ -80,14 +80,22 @@ nv_app_startup (EditorApplication *app)
     gtk_application_set_accels_for_action (GTK_APPLICATION (app), keys[i].action, keys[i].accels);
 }
 
-/* O identificador no D-Bus precisa de pontos; a casca conhece "norvald-editor". */
-static void
-on_realize (GtkWidget *window)
+/* O identificador no D-Bus precisa de pontos; a casca conhece "norvald-editor" e "norvald-notas" (24/12/2026: um
+ * programa só, mas no dock cada janela tem o ícone do que está mostrando). */
+void
+nv_app_identify (EditorWindow *window)
 {
   GdkSurface *surface = gtk_native_get_surface (GTK_NATIVE (window));
 
-  if (GDK_IS_WAYLAND_TOPLEVEL (surface))
-    gdk_wayland_toplevel_set_application_id (GDK_TOPLEVEL (surface), APP_ID);
+  if (surface != NULL && GDK_IS_WAYLAND_TOPLEVEL (surface))
+    gdk_wayland_toplevel_set_application_id (GDK_TOPLEVEL (surface),
+                                             nv_window_is_notes_mode (window) ? "norvald-notas" : APP_ID);
+}
+
+static void
+on_realize (GtkWidget *window)
+{
+  nv_app_identify (EDITOR_WINDOW (window));
 }
 
 void

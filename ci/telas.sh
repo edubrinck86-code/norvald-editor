@@ -40,6 +40,7 @@ fechar() {
   pgrep -x norvald-editor >/dev/null && { echo "FALHA: o app não saiu com Ctrl+Q"; FALHAS=1; foto erro-nao-saiu; pkill -x norvald-editor; sleep 1; }
   rm -rf "$T/data/norvald-editor"
 }
+janela() { swaymsg -t get_tree | grep -q "\"app_id\": \"$1\""; }
 confere() { if "${@:2}"; then echo "ok: $1"; else echo "FALHA: $1"; FALHAS=1; fi; }
 
 sway -c "$AQUI/sway.conf" >"$SAIDA/sway.log" 2>&1 &
@@ -65,7 +66,7 @@ tema escuro
 abrir --notas
 foto 00-notas
 abrir "$N/Casa/Jardim.md"
-confere "app_id é norvald-editor" sh -c 'swaymsg -t get_tree | grep -q "\"app_id\": \"norvald-editor\""'
+confere "a janela das Notas se chama norvald-notas" janela norvald-notas
 swaymsg -t get_tree | grep -E '"(app_id|name|type)"'
 foto 01-notas-leitura
 # a barrinha: arrastar sobre o texto, Grifar, desfazer na própria leitura (no X sem gerenciador de janelas ela não recebe clique)
@@ -91,6 +92,7 @@ fechar
 
 # Editor: texto simples
 abrir "$T/soltos/mercado.txt"
+confere "a janela do Editor se chama norvald-editor" janela norvald-editor
 foto 06-editor-txt
 fechar
 
