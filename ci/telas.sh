@@ -71,7 +71,7 @@ foto 01-notas-leitura
 # a barrinha: arrastar sobre o texto, Grifar, desfazer na própria leitura (no X sem gerenciador de janelas ela não recebe clique)
 cp "$N/Casa/Jardim.md" "$T/sem-grifo.md"
 python3 "$AQUI/ponteiro.py" 1366x860 700,320 espera:0.5 611,202 espera:0.3 segura espera:0.2 650,202 espera:0.1 700,202 espera:0.1 \
-  764,202 espera:0.3 solta espera:1 "foto:$SAIDA/12-barrinha.png" 571,169 espera:0.4 clica espera:1.5
+  764,202 espera:0.3 solta espera:1 "foto:$SAIDA/12-barrinha.png" 627,238 espera:0.4 clica espera:1.5
 confere "Grifar escreve ==trecho== no arquivo" grep -q '^==Plano para a primavera==\.' "$N/Casa/Jardim.md"
 foto 13-grifado
 ctrl z

@@ -13,7 +13,9 @@ G_DECLARE_FINAL_TYPE (NvBarrinha, nv_barrinha, NV, BARRINHA, GtkPopover)
 NvBarrinha *nv_barrinha_new      (GtkWidget          *dono);
 void        nv_barrinha_mostrar  (NvBarrinha         *self,
                                   const GdkRectangle *onde,
-                                  gboolean            grifado);
+                                  gboolean            grifado,
+                                  const char         *trecho,  /* o motor diz onde mais ele aparece */
+                                  const char         *aqui);   /* o arquivo aberto, ou NULL */
 void        nv_barrinha_recado   (NvBarrinha         *self,
                                   const char         *texto);
 void        nv_barrinha_esconder (NvBarrinha         *self);

@@ -429,12 +429,29 @@ on_toggle_task (NvPage *self,
 }
 
 /* ---- a barrinha sobre o texto selecionado ---- */
+static char *
+trecho (NvPage *self)
+{
+  g_autofree char *text = NULL;
+
+  if (self->sel_texto != NULL)
+    return g_strdup (self->sel_texto);
+
+  /* clique num grifo, sem seleção */
+  text = nv_page_get_text (self->page);
+
+  return g_strndup (text + self->sel_ini, self->sel_fim - self->sel_ini);
+}
+
 static void
 mostrar_barrinha (NvPage             *self,
                   GtkWidget          *de,
                   const GdkRectangle *onde)
 {
   g_autofree char *text = nv_page_get_text (self->page);
+  g_autofree char *sel = NULL;
+  g_autofree char *caminho = NULL;
+  GFile *file = editor_document_get_file (self->page->document);
   graphene_point_t in = GRAPHENE_POINT_INIT (onde->x, onde->y), out;
   GdkRectangle aqui = *onde;
 
@@ -443,7 +460,9 @@ mostrar_barrinha (NvPage             *self,
 
   aqui.x = out.x;
   aqui.y = MAX (0, out.y);
-  nv_barrinha_mostrar (self->barrinha, &aqui, nv_grifo_tem (text, self->sel_ini, self->sel_fim));
+  sel = trecho (self);
+  caminho = file != NULL ? g_file_get_path (file) : NULL;
+  nv_barrinha_mostrar (self->barrinha, &aqui, nv_grifo_tem (text, self->sel_ini, self->sel_fim), sel, caminho);
 }
 
 static void
@@ -557,19 +576,12 @@ on_copiar (NvPage   *self,
            gboolean  com_a_fonte)
 {
   GFile *file = editor_document_get_file (self->page->document);
-  g_autofree char *trecho = g_strdup (self->sel_texto);
+  g_autofree char *sel = trecho (self);
   g_autofree char *saida = NULL;
-
-  if (trecho == NULL) /* clique num grifo, sem seleção */
-    {
-      g_autofree char *text = nv_page_get_text (self->page);
-
-      trecho = g_strndup (text + self->sel_ini, self->sel_fim - self->sel_ini);
-    }
 
   if (com_a_fonte && file != NULL)
     {
-      g_auto(GStrv) linhas = g_strsplit (g_strstrip (trecho), "\n", -1);
+      g_auto(GStrv) linhas = g_strsplit (g_strstrip (sel), "\n", -1);
       g_autofree char *corpo = g_strjoinv ("\n> ", linhas);
       g_autofree char *nome = g_file_get_basename (file);
 
@@ -588,7 +600,7 @@ on_copiar (NvPage   *self,
     }
   else
     {
-      saida = g_steal_pointer (&trecho);
+      saida = g_steal_pointer (&sel);
     }
 
   gdk_clipboard_set_text (gtk_widget_get_clipboard (GTK_WIDGET (self->page)), saida);

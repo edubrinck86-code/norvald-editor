@@ -63,6 +63,8 @@ editor_deps = [
   libgtksourceview_dep,
   libadwaita_dep,
   libcairo_dep,
+  libgiounix_dep,
+  libjson_dep,
   spelling_dep,
   gtk_wayland_dep,
   nv_md_dep,
@@ -97,6 +99,7 @@ editor_sources += nv_core_sources + nv_render_sources + files(
   'norvald/nv-grifo-texto.c',
   'norvald/nv-index.c',
   'norvald/nv-live.c',
+  'norvald/nv-lugares.c',
   'norvald/nv-open.c',
   'norvald/nv-outline.c',
   'norvald/nv-page.c',
@@ -104,6 +107,7 @@ editor_sources += nv_core_sources + nv_render_sources + files(
   'norvald/nv-settings.c',
   'norvald/nv-sidebar.c',
   'norvald/nv-toolbar.c',
+  'norvald/nv-traco.c',
   'norvald/nv-window.c',
 )
 
