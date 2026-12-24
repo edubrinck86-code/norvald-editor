@@ -6,6 +6,9 @@
 
 G_BEGIN_DECLS
 
+/* A 35%. O cobre da Biblioteca: o mesmo grifo na leitura e na edição. */
+#define NV_COR_GRIFO "#c8834f"
+
 #define NV_TYPE_RENDER_VIEW (nv_render_view_get_type ())
 G_DECLARE_FINAL_TYPE (NvRenderView, nv_render_view, NV, RENDER_VIEW, AdwBin)
 
@@ -13,7 +16,9 @@ G_DECLARE_FINAL_TYPE (NvRenderView, nv_render_view, NV, RENDER_VIEW, AdwBin)
  *  "open-link"   (int tipo nv_md_run_kind, char *alvo, char *ancora)
  *  "toggle-task" (guint byte da marca)
  *  "edit-at"     (guint byte do bloco, char *palavra ou NULL)
- *  "moved"       () a rolagem mudou */
+ *  "moved"       () a rolagem mudou
+ *  "selected"    (guint ini, guint fim no arquivo, char *texto, GdkRectangle *onde, na vista)
+ *                texto selecionado, ou NULL quando foi só um clique num grifo; ini == fim: nada selecionado */
 NvRenderView *nv_render_view_new              (void);
 void          nv_render_view_set_text         (NvRenderView *self,
                                                const char   *utf8,

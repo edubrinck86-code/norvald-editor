@@ -13,6 +13,11 @@ test('logica', executable('test-logic', ['test-logic.c', nv_core_sources],
   dependencies: [libglib_dep, libgtksourceview_dep, nv_md_dep]),
   env: logic_env)
 
+test('grifo', executable('test-grifo', ['test-grifo.c', '../src/norvald/nv-grifo.c'],
+  include_directories: inc,
+  c_args: asserts,
+  dependencies: [libglib_dep, nv_md_dep]), timeout: 60)
+
 test('fidelidade', executable('test-fidelity', ['test-fidelity.c', '../src/norvald/nv-fidelity.c'],
   include_directories: inc,
   c_args: asserts,

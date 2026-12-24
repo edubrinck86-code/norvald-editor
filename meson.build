@@ -46,6 +46,8 @@ libgtk_dep = dependency('gtk4', version: gtk_req)
 libgtksourceview_dep = dependency('gtksourceview-5', version: gtksourceview_req)
 libadwaita_dep = dependency('libadwaita-1', version: adwaita_req)
 libcairo_dep = dependency('cairo')
+libgiounix_dep = dependency('gio-unix-2.0')
+libjson_dep = dependency('json-glib-1.0')
 spelling_dep = dependency('libspelling-1', version: spelling_req)
 
 # Specify minimum library versions

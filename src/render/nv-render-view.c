@@ -30,13 +30,15 @@ struct _NvRenderView
   guint      pending_tick;
   guint      pending_frames;
   guint      n_widgets;
+  guint      selecao_idle;
+  double     clique_x, clique_y;
   guint      has_pending : 1;
   guint      building : 1;
 };
 
 G_DEFINE_FINAL_TYPE (NvRenderView, nv_render_view, ADW_TYPE_BIN)
 
-enum { OPEN_LINK, TOGGLE_TASK, EDIT_AT, MOVED, N_SIGNALS };
+enum { OPEN_LINK, TOGGLE_TASK, EDIT_AT, MOVED, SELECTED, N_SIGNALS };
 static guint signals[N_SIGNALS];
 
 static void build_block (NvRenderView *self, GtkBox *into, const nv_md_block *block, int depth);
@@ -508,6 +510,9 @@ nv_render_view_set_text (NvRenderView *self,
   self->n_widgets = 0;
   g_array_set_size (self->anchors, 0);
 
+  /* o rótulo com o foco vai embora: sem isto o cursor saltava para o título depois de grifar */
+  if (gtk_widget_get_focus_child (self->column) != NULL)
+    gtk_widget_grab_focus (self->scroller);
   while ((child = gtk_widget_get_first_child (self->column)))
     gtk_box_remove (GTK_BOX (self->column), child);
 
@@ -601,6 +606,134 @@ on_pressed (GtkGestureClick *gesture,
       }
 }
 
+/* Onde, na vista, estão os bytes [a, b) do rótulo; seleção de várias linhas vale pela primeira. */
+static gboolean
+onde_no_rotulo (NvRenderView *self,
+                GtkLabel     *label,
+                guint         a,
+                guint         b,
+                GdkRectangle *onde)
+{
+  PangoLayout *layout = gtk_label_get_layout (label);
+  PangoRectangle p, u;
+  graphene_point_t in, out;
+  int lx, ly, x0, x1, linha_a, linha_b, x;
+
+  gtk_label_get_layout_offsets (label, &lx, &ly);
+  pango_layout_index_to_pos (layout, a, &p);
+  pango_layout_index_to_pos (layout, b, &u);
+  x0 = p.x / PANGO_SCALE;
+  /* pela linha, não pela altura: o número da nota fica mais alto que o texto */
+  pango_layout_index_to_line_x (layout, a, FALSE, &linha_a, &x);
+  pango_layout_index_to_line_x (layout, b, FALSE, &linha_b, &x);
+  x1 = linha_a == linha_b ? u.x / PANGO_SCALE : pango_layout_get_width (layout) / PANGO_SCALE;
+  in = GRAPHENE_POINT_INIT ((float)(lx + x0), (float)(ly + p.y / PANGO_SCALE));
+  if (!gtk_widget_compute_point (GTK_WIDGET (label), GTK_WIDGET (self), &in, &out))
+    return FALSE;
+
+  *onde = (GdkRectangle) { out.x, out.y, MAX (1, x1 - x0), p.height / PANGO_SCALE };
+
+  return TRUE;
+}
+
+static gboolean
+selecao_cb (gpointer data)
+{
+  NvRenderView *self = data;
+  GtkRoot *root = gtk_widget_get_root (GTK_WIDGET (self));
+  GtkWidget *foco = root ? gtk_root_get_focus (root) : NULL;
+  g_autofree char *texto = NULL;
+  GdkRectangle onde = { 0 };
+  guint ini = 0, fim = 0;
+  int a, b;
+
+  self->selecao_idle = 0;
+
+  if (foco != NULL && GTK_IS_LABEL (foco) && gtk_widget_is_ancestor (foco, self->column) &&
+      gtk_label_get_selection_bounds (GTK_LABEL (foco), &a, &b))
+    {
+      const char *todo = gtk_label_get_text (GTK_LABEL (foco));
+      guint de = g_utf8_offset_to_pointer (todo, a) - todo;
+      guint ate = g_utf8_offset_to_pointer (todo, b) - todo;
+
+      if (nv_render_label_origem (foco, de, ate, &ini, &fim) &&
+          onde_no_rotulo (self, GTK_LABEL (foco), de, ate, &onde))
+        texto = g_strndup (todo + de, ate - de);
+      else
+        ini = fim = 0;
+    }
+  else
+    {
+      GtkWidget *picked = gtk_widget_pick (GTK_WIDGET (self), self->clique_x, self->clique_y, GTK_PICK_DEFAULT);
+      graphene_point_t in = GRAPHENE_POINT_INIT ((float)self->clique_x, (float)self->clique_y), out;
+      int lx, ly, index, trailing;
+
+      if (picked != NULL && GTK_IS_LABEL (picked) && gtk_label_get_current_uri (GTK_LABEL (picked)) == NULL &&
+          gtk_widget_compute_point (GTK_WIDGET (self), picked, &in, &out))
+        {
+          gtk_label_get_layout_offsets (GTK_LABEL (picked), &lx, &ly);
+          if (pango_layout_xy_to_index (gtk_label_get_layout (GTK_LABEL (picked)), (out.x - lx) * PANGO_SCALE,
+                                        (out.y - ly) * PANGO_SCALE, &index, &trailing) &&
+              (!nv_render_label_grifo (picked, index, &ini, &fim) ||
+               !onde_no_rotulo (self, GTK_LABEL (picked), index, index, &onde)))
+            ini = fim = 0;
+        }
+    }
+
+  g_signal_emit (self, signals[SELECTED], 0, ini, fim, texto, &onde);
+
+  return G_SOURCE_REMOVE;
+}
+
+static void
+queue_selecao (NvRenderView *self)
+{
+  if (self->selecao_idle == 0)
+    self->selecao_idle = g_idle_add (selecao_cb, self);
+}
+
+/* O rótulo resolve a seleção dele primeiro: aqui só se nota que o botão (ou o Shift) soltou. */
+static gboolean
+on_evento (NvRenderView             *self,
+           GdkEvent                 *evento,
+           GtkEventControllerLegacy *controle)
+{
+  GdkEventType tipo = gdk_event_get_event_type (evento);
+
+  if (tipo == GDK_BUTTON_PRESS)
+    {
+      GdkRectangle nada = { 0 };
+
+      g_signal_emit (self, signals[SELECTED], 0, 0, 0, NULL, &nada);
+    }
+  else if (tipo == GDK_BUTTON_RELEASE && gdk_button_event_get_button (evento) == GDK_BUTTON_PRIMARY)
+    {
+      GtkNative *native = gtk_widget_get_native (GTK_WIDGET (self));
+      graphene_point_t in, out;
+      double x, y, sx, sy;
+
+      if (native != NULL && gdk_event_get_position (evento, &x, &y))
+        {
+          gtk_native_get_surface_transform (native, &sx, &sy);
+          in = GRAPHENE_POINT_INIT ((float)(x - sx), (float)(y - sy));
+          if (gtk_widget_compute_point (GTK_WIDGET (native), GTK_WIDGET (self), &in, &out))
+            {
+              self->clique_x = out.x;
+              self->clique_y = out.y;
+              queue_selecao (self);
+            }
+        }
+    }
+  else if (tipo == GDK_KEY_RELEASE &&
+           (gdk_key_event_get_keyval (evento) == GDK_KEY_Shift_L || gdk_key_event_get_keyval (evento) == GDK_KEY_Shift_R))
+    {
+      self->clique_x = self->clique_y = -1;
+      queue_selecao (self);
+    }
+
+  return GDK_EVENT_PROPAGATE;
+}
+
 static void
 on_value_changed (NvRenderView *self)
 {
@@ -637,6 +770,7 @@ nv_render_view_dispose (GObject *object)
 
   if (self->pending_tick)
     gtk_widget_remove_tick_callback (GTK_WIDGET (self), self->pending_tick);
+  g_clear_handle_id (&self->selecao_idle, g_source_remove);
   self->pending_tick = 0;
   g_array_set_size (self->anchors, 0);
   g_clear_object (&self->base_dir);
@@ -670,6 +804,9 @@ nv_render_view_class_init (NvRenderViewClass *klass)
                                        0, NULL, NULL, NULL, G_TYPE_NONE, 1, G_TYPE_UINT);
   signals[EDIT_AT] = g_signal_new ("edit-at", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST,
                                    0, NULL, NULL, NULL, G_TYPE_NONE, 2, G_TYPE_UINT, G_TYPE_STRING);
+  signals[SELECTED] = g_signal_new ("selected", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST,
+                                    0, NULL, NULL, NULL, G_TYPE_NONE, 4,
+                                    G_TYPE_UINT, G_TYPE_UINT, G_TYPE_STRING, GDK_TYPE_RECTANGLE);
   signals[MOVED] = g_signal_new ("moved", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST,
                                  0, NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
@@ -709,6 +846,11 @@ nv_render_view_init (NvRenderView *self)
   click = GTK_EVENT_CONTROLLER (gtk_gesture_click_new ());
   gtk_event_controller_set_propagation_phase (click, GTK_PHASE_CAPTURE);
   g_signal_connect (click, "pressed", G_CALLBACK (on_pressed), self);
+  gtk_widget_add_controller (self->scroller, click);
+
+  click = gtk_event_controller_legacy_new ();
+  gtk_event_controller_set_propagation_phase (click, GTK_PHASE_CAPTURE);
+  g_signal_connect_swapped (click, "event", G_CALLBACK (on_evento), self);
   gtk_widget_add_controller (self->scroller, click);
 
   adj = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (self->scroller));

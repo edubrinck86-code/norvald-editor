@@ -84,4 +84,25 @@ nv_render_style_ensure (void)
   gtk_style_context_add_provider_for_display (gdk_display_get_default (),
                                               GTK_STYLE_PROVIDER (provider),
                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+
+  /* a barrinha vem depois do CSS do sistema: fundo cheio e aro de cobre inteiro, igual no Leitor e na Biblioteca */
+  g_clear_object (&provider);
+  provider = gtk_css_provider_new ();
+  gtk_css_provider_load_from_string (provider,
+                                     "popover.nv-barrinha > contents { padding: 4px; background-color: @popover_bg_color; border: 1px solid #c8834f; border-radius: 14px; font-family: \"" NV_MD_FONTE_TEXTO "\"; }\n"
+                                     "popover.nv-barrinha button { min-height: 32px; min-width: 18px; padding: 0 8px; border-radius: 10px; font-weight: 400; color: @nv_tinta2; }\n"
+                                     "popover.nv-barrinha button:hover { background-color: @nv_cartao; color: @nv_tinta; }\n"
+                                     "popover.nv-barrinha .nv-amostra { min-width: 20px; min-height: 13px; border-radius: 2px; background-color: rgb(200, 131, 79); }\n"
+                                     "popover.nv-barrinha separator { margin: 6px 4px; background-color: @nv_linha; }\n"
+                                     "popover.nv-barrinha button.nv-onde { color: mix(#c8834f, @nv_tinta, 0.3); }\n"
+                                     "popover.nv-barrinha .nv-baixo { border-top: 1px solid @nv_linha; margin-top: 4px; padding-top: 4px; }\n"
+                                     "popover.nv-barrinha .nv-baixo button { min-height: 28px; }\n"
+                                     "popover.nv-barrinha .nv-nome { font-family: \"Libre Caslon Text\", serif; font-size: 14px; font-weight: 400; }\n"
+                                     "popover.nv-barrinha .nv-dado, popover.nv-barrinha .nv-detalhe { color: @nv_tinta3; font-size: 12px; }\n"
+                                     "popover.nv-barrinha .nv-baixo box > label { padding: 4px 8px; }\n"
+                                     "popover.nv-barrinha .nv-baixo button label { padding: 0; }\n"
+                                     "popover.nv-barrinha entry { margin-top: 4px; min-height: 32px; border-top: 1px solid @nv_linha; border-radius: 0; background: none; box-shadow: none; outline: none; }\n");
+  gtk_style_context_add_provider_for_display (gdk_display_get_default (),
+                                              GTK_STYLE_PROVIDER (provider),
+                                              GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
 }
