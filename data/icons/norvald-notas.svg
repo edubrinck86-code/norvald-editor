@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="6.86 6.86 114.29 114.29">
+  <!-- Norvald Notas, 24/12/2026: o caderno de capa vinho, com a etiqueta e a fita. -->
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="#1c2a23"/>
+  <path d="M84 90h9v19l-4.5-4.5-4.5 4.5z" fill="#c8834f"/>
+  <rect x="34" y="26" width="64" height="73" rx="6" fill="#7a2e1f"/>
+  <path d="M40 26h7v73h-7a6 6 0 0 1-6-6V32a6 6 0 0 1 6-6Z" fill="#5c2015"/>
+  <path d="M29 39h12M29 54h12M29 70h12M29 85h12" stroke="#c8834f" stroke-width="4.5" stroke-linecap="round"/>
+  <rect x="55" y="40" width="34" height="25" rx="2.5" fill="#efe6d4"/>
+  <path d="M60 49h24M60 57h15" stroke="#8a7c66" stroke-width="3"/>
+</svg>
